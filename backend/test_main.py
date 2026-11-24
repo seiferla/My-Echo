@@ -1,4 +1,5 @@
 import base64
+import contextlib
 import unittest
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -74,6 +75,55 @@ def _answer_with(status: int, body: str):
         return real_client(transport=transport, **kwargs)
 
     return patch("mistral_tts.httpx.AsyncClient", client)
+
+
+def _error(status: int, headers: dict | None = None, body: str = "error") -> httpx.Response:
+    return httpx.Response(status, headers=headers, text=body)
+
+
+def _audio(*chunks: bytes) -> httpx.Response:
+    events = [f"{_audio_line(c)}\n\n" for c in chunks]
+    events.append('data: {"type": "speech.audio.done", "usage": {}}\n\n')
+    return httpx.Response(200, text="".join(events))
+
+
+class _BrokenStream(httpx.AsyncByteStream):
+    def __init__(self, first: bytes):
+        self._first = first
+
+    async def __aiter__(self):
+        yield f"{_audio_line(self._first)}\n\n".encode()
+        raise httpx.ReadError("connection lost")
+
+
+def _audio_then_broken(first: bytes) -> httpx.Response:
+    return httpx.Response(200, stream=_BrokenStream(first))
+
+
+@contextlib.contextmanager
+def _answer_in_turn(*answers: httpx.Response):
+    """Every request gets the next answer from a real MockTransport. Yields the list of requests."""
+    real_client = httpx.AsyncClient
+    remaining = list(answers)
+    requests = []
+
+    def handler(request):
+        requests.append(request)
+        return remaining.pop(0)
+
+    def client(**kwargs):
+        return real_client(transport=httpx.MockTransport(handler), **kwargs)
+
+    with patch("mistral_tts.httpx.AsyncClient", client):
+        yield requests
+
+
+def _no_sleep():
+    return patch("mistral_tts.asyncio.sleep", new_callable=AsyncMock)
+
+
+def _count_429() -> float:
+    return mistral_tts.MISTRAL_429._value.get()
 
 
 class TestPayload(unittest.TestCase):
@@ -198,31 +248,212 @@ class TestIterAudioWithoutFinalBlankLine(unittest.IsolatedAsyncioTestCase):
 
 
 class TestStreamHttpError(unittest.IsolatedAsyncioTestCase):
-    async def _stream_failing(self, status=429, body="rate limited", text=f"Hallo {MARKER}"):
-        with _answer_with(status, body), LogCapture() as logs:
+    async def _stream_failing(self, status=401, body="invalid key", text=f"Hallo {MARKER}"):
+        with _answer_in_turn(_error(status, body=body)) as requests, _no_sleep() as sleep, LogCapture() as logs:
             with self.assertRaises(httpx.HTTPStatusError) as raised:
                 _ = [c async for c in mistral_tts.stream(text, voice_id="voice-1")]
-        return raised.exception, logs.lines
+        return raised.exception, logs.lines, requests, sleep
 
     async def test_stream_error_is_raised_to_the_caller(self):
-        error, _ = await self._stream_failing(status=429)
+        error, _, _, _ = await self._stream_failing(status=401)
 
-        self.assertEqual(error.response.status_code, 429)
+        self.assertEqual(error.response.status_code, 401)
 
     async def test_stream_error_is_logged_with_status_voice_and_answer(self):
-        _, lines = await self._stream_failing(status=429, body="rate limited")
+        _, lines, _, _ = await self._stream_failing(status=401, body="invalid key")
 
         warnings = [line for line in lines if "Mistral TTS failed" in line]
         self.assertEqual(len(warnings), 1, lines)
-        self.assertIn("HTTP 429", warnings[0])
+        self.assertIn("HTTP 401", warnings[0])
         self.assertIn("voice=voice-1", warnings[0])
-        self.assertIn("rate limited", warnings[0])
+        self.assertIn("invalid key", warnings[0])
 
     async def test_stream_error_never_logs_the_text(self):
-        _, lines = await self._stream_failing()
+        _, lines, _, _ = await self._stream_failing()
 
         self.assertTrue(any("TTS finished" in line for line in lines), lines)
         self.assertFalse([line for line in lines if MARKER in line])
+
+    async def test_client_errors_other_than_429_are_not_retried(self):
+        for status in (400, 401, 404):
+            with self.subTest(status):
+                _, lines, requests, sleep = await self._stream_failing(status=status)
+
+                self.assertEqual(len(requests), 1)
+                sleep.assert_not_awaited()
+                self.assertFalse([line for line in lines if "Mistral busy" in line])
+
+
+class TestStreamRetriesRateLimit(unittest.IsolatedAsyncioTestCase):
+    async def _stream(self, *answers, text=f"Hallo {MARKER}"):
+        with _answer_in_turn(*answers) as requests, _no_sleep() as sleep, LogCapture() as logs:
+            collected = b"".join([c async for c in mistral_tts.stream(text, voice_id="voice-1")])
+        return collected, logs.lines, requests, sleep
+
+    async def _stream_failing(self, *answers, text=f"Hallo {MARKER}"):
+        with _answer_in_turn(*answers) as requests, _no_sleep() as sleep, LogCapture() as logs:
+            with self.assertRaises(httpx.HTTPStatusError) as raised:
+                _ = [c async for c in mistral_tts.stream(text, voice_id="voice-1")]
+        return raised.exception, logs.lines, requests, sleep
+
+    async def test_audio_is_streamed_after_two_429_answers(self):
+        collected, _, requests, sleep = await self._stream(
+            _error(429), _error(429), _audio(b"ok")
+        )
+
+        self.assertEqual(collected, b"ok")
+        self.assertEqual(len(requests), 3)
+        self.assertEqual(sleep.await_count, 2)
+
+    async def test_every_429_attempt_is_logged_and_counted(self):
+        before = _count_429()
+
+        _, lines, _, _ = await self._stream(_error(429, body="slow down"), _error(429), _audio(b"ok"))
+
+        warnings = [line for line in lines if "Mistral TTS failed" in line]
+        self.assertEqual(len(warnings), 2, lines)
+        self.assertTrue(all("HTTP 429" in line and "voice=voice-1" in line for line in warnings))
+        self.assertIn("slow down", warnings[0])
+        self.assertEqual(_count_429() - before, 2)
+
+    async def test_every_retry_is_logged_with_its_number(self):
+        _, lines, _, _ = await self._stream(_error(429), _error(429), _audio(b"ok"))
+
+        retries = [line for line in lines if "Mistral busy" in line]
+        self.assertEqual(len(retries), 2, lines)
+        self.assertIn("retry 1/3", retries[0])
+        self.assertIn("retry 2/3", retries[1])
+
+    async def test_the_text_is_never_logged_while_retrying(self):
+        _, lines, _, _ = await self._stream(_error(429), _audio(b"ok"))
+
+        self.assertTrue(any("first audio" in line for line in lines), lines)
+        self.assertFalse([line for line in lines if MARKER in line])
+
+    async def test_the_waits_grow_between_the_retries(self):
+        _, _, _, sleep = await self._stream(_error(429), _error(429), _error(429), _audio(b"ok"))
+
+        waits = [call.args[0] for call in sleep.await_args_list]
+        self.assertEqual(len(waits), 3)
+        self.assertLess(waits[0], waits[1])
+        self.assertLess(waits[1], waits[2])
+
+    async def test_the_last_error_is_raised_after_all_retries(self):
+        answers = [_error(429, body=f"try {n}") for n in range(mistral_tts.MAX_RETRIES + 1)]
+
+        error, _, requests, sleep = await self._stream_failing(*answers)
+
+        self.assertEqual(error.response.status_code, 429)
+        self.assertEqual(error.response.text, f"try {mistral_tts.MAX_RETRIES}")
+        self.assertEqual(len(requests), mistral_tts.MAX_RETRIES + 1)
+        self.assertEqual(sleep.await_count, mistral_tts.MAX_RETRIES)
+
+    async def test_giving_up_logs_every_attempt_but_never_the_text(self):
+        attempts = mistral_tts.MAX_RETRIES + 1
+        before = _count_429()
+
+        _, lines, _, _ = await self._stream_failing(*[_error(429) for _ in range(attempts)])
+
+        warnings = [line for line in lines if "Mistral TTS failed" in line]
+        retries = [line for line in lines if "Mistral busy" in line]
+        self.assertEqual(len(warnings), attempts, lines)
+        self.assertEqual(len(retries), mistral_tts.MAX_RETRIES, lines)
+        self.assertEqual(sum("TTS finished" in line for line in lines), 1, lines)
+        self.assertFalse([line for line in lines if MARKER in line])
+        self.assertEqual(_count_429() - before, attempts)
+
+    async def test_retry_after_header_sets_the_wait(self):
+        _, _, _, sleep = await self._stream(_error(429, {"Retry-After": "2"}), _audio(b"ok"))
+
+        sleep.assert_awaited_once_with(2.0)
+
+    async def test_retry_after_header_is_capped(self):
+        _, _, _, sleep = await self._stream(_error(429, {"Retry-After": "120"}), _audio(b"ok"))
+
+        sleep.assert_awaited_once_with(mistral_tts.RETRY_MAX_DELAY)
+
+
+class TestStreamRetriesServerErrors(unittest.IsolatedAsyncioTestCase):
+    async def test_5xx_answers_are_retried_but_not_counted_as_429(self):
+        before = _count_429()
+
+        with _answer_in_turn(_error(500), _error(503), _audio(b"ok")) as requests, _no_sleep() as sleep:
+            collected = b"".join([c async for c in mistral_tts.stream("Hallo")])
+
+        self.assertEqual(collected, b"ok")
+        self.assertEqual(len(requests), 3)
+        self.assertEqual(sleep.await_count, 2)
+        self.assertEqual(_count_429(), before)
+
+    async def test_the_last_5xx_error_is_raised_after_all_retries(self):
+        answers = [_error(502) for _ in range(mistral_tts.MAX_RETRIES + 1)]
+
+        with _answer_in_turn(*answers) as requests, _no_sleep():
+            with self.assertRaises(httpx.HTTPStatusError) as raised:
+                _ = [c async for c in mistral_tts.stream("Hallo")]
+
+        self.assertEqual(raised.exception.response.status_code, 502)
+        self.assertEqual(len(requests), mistral_tts.MAX_RETRIES + 1)
+
+
+class TestStreamDoesNotRetryAfterAudioStarted(unittest.IsolatedAsyncioTestCase):
+    async def test_an_error_in_the_middle_of_the_stream_is_raised_not_retried(self):
+        received = []
+
+        with _answer_in_turn(_audio_then_broken(b"first"), _audio(b"second")) as requests, _no_sleep() as sleep:
+            with self.assertRaises(httpx.ReadError):
+                async for chunk in mistral_tts.stream("Hallo"):
+                    received.append(chunk)
+
+        self.assertEqual(received, [b"first"])
+        self.assertEqual(len(requests), 1)
+        sleep.assert_not_awaited()
+
+
+class TestRetryDelay(unittest.TestCase):
+    def test_retry_after_seconds_are_used(self):
+        delay = mistral_tts._retry_delay(0, httpx.Response(429, headers={"Retry-After": "3"}))
+
+        self.assertEqual(delay, 3.0)
+
+    def test_retry_after_is_capped_at_the_maximum(self):
+        delay = mistral_tts._retry_delay(0, httpx.Response(429, headers={"Retry-After": "120"}))
+
+        self.assertEqual(delay, 8.0)
+
+    def test_invalid_retry_after_falls_back_to_backoff_with_jitter(self):
+        for value in ("soon", "", "Wed, 21 Oct 2026 07:28:00 GMT"):
+            with self.subTest(value), patch("mistral_tts.random.uniform", return_value=0.1) as jitter:
+                delay = mistral_tts._retry_delay(1, httpx.Response(429, headers={"Retry-After": value}))
+
+                self.assertAlmostEqual(delay, mistral_tts.RETRY_BASE_DELAY * 2 + 0.1)
+                jitter.assert_called_once_with(0, 0.25)
+
+    def test_missing_retry_after_uses_backoff_with_jitter(self):
+        with patch("mistral_tts.random.uniform", return_value=0.2):
+            delays = [mistral_tts._retry_delay(n, httpx.Response(503)) for n in range(3)]
+
+        self.assertEqual(delays, [0.7, 1.2, 2.2])
+
+    def test_backoff_is_capped_at_the_maximum_plus_jitter(self):
+        with patch("mistral_tts.random.uniform", return_value=0.25):
+            delay = mistral_tts._retry_delay(9, httpx.Response(503))
+
+        self.assertEqual(delay, mistral_tts.RETRY_MAX_DELAY + 0.25)
+
+
+class TestIsRetryable(unittest.TestCase):
+    def test_only_429_and_5xx_are_retryable(self):
+        retryable = {400: False, 401: False, 404: False, 429: True, 500: True, 503: True}
+
+        self.assertEqual({s: mistral_tts._is_retryable(s) for s in retryable}, retryable)
+
+
+class TestMetrics(unittest.TestCase):
+    def test_429_counter_is_exposed_at_metrics(self):
+        from prometheus_client import generate_latest
+
+        self.assertIn(b"mistral_429_total", generate_latest())
 
 
 class TestWarmup(unittest.IsolatedAsyncioTestCase):
