@@ -72,7 +72,7 @@ jobs:
 
       # Quality gate before the expensive native build. Fails early if types are broken.
       - name: TypeScript typecheck
-        run: npx tsc --noEmit
+        run: npm run typecheck
 
       - name: Set up JDK
         uses: actions/setup-java@v6
