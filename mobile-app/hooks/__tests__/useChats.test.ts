@@ -275,6 +275,40 @@ describe('createChat', () => {
         expect(result.current.chats[1]).toEqual(old);
         expect(result.current.currentChatId).toBe(result.current.chats[0].id);
     });
+
+    it('keeps a rename made in the same tick', async () => {
+        const { result } = await renderChats([chat('a', NOW - 1000)]);
+
+        await act(async () => {
+            result.current.renameChat('a', 'Renamed');
+            result.current.createChat();
+        });
+
+        expect(titles(result.current.chats)).toEqual(['Neuer Chat', 'Renamed']);
+    });
+
+    it('keeps a pin made in the same tick', async () => {
+        const { result } = await renderChats([chat('a', NOW - 1000)]);
+
+        await act(async () => {
+            result.current.pinChat('a');
+            result.current.createChat();
+        });
+
+        expect(result.current.chats[1].pinned).toBe(true);
+    });
+
+    it('keeps new messages added in the same tick', async () => {
+        const { result } = await renderChats([chat('a', NOW - 1000)]);
+        const messages = [message('m1', 'Hello')];
+
+        await act(async () => {
+            result.current.updateChat('a', messages);
+            result.current.createChat();
+        });
+
+        expect(result.current.chats[1].messages).toEqual(messages);
+    });
 });
 
 describe('pinChat', () => {
@@ -425,9 +459,6 @@ describe('selectChat', () => {
 // ---- Known problems (see PR "Findings") ----
 
 describe('known problems in useChats', () => {
-    // createChat uses the `chats` of the last render, not a functional update.
-    // A change made in the same tick (e.g. updateChat) is lost.
-    it.todo('createChat keeps a change made in the same tick');
 
     // deleteChat calls setCurrentChatId and pushChat inside the setChats updater.
     // In React Strict Mode the updater runs twice, so two fresh chats can be pushed.
