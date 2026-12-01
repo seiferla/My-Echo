@@ -14,7 +14,7 @@ apt-get install -y ca-certificates curl ufw fail2ban unattended-upgrades
 
 # Docker (official convenience script; includes the compose plugin)
 if ! command -v docker >/dev/null; then
-  curl -fsSL https://get.docker.com | sh
+  curl --proto '=https' --tlsv1.2 -fsSL https://get.docker.com | sh
 fi
 systemctl enable --now docker
 
