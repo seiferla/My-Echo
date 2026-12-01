@@ -71,7 +71,7 @@ jobs:
       # Quality gate before the native build — saves a broken Gradle run
       # when the types are already wrong.
       - name: TypeScript typecheck
-        run: npx tsc --noEmit
+        run: npm run typecheck
 
       - name: Set up JDK
         uses: actions/setup-java@v6

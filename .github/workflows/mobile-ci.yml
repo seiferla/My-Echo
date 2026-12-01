@@ -54,7 +54,7 @@ jobs:
         run: npm ci --prefer-offline --no-audit --no-fund
 
       - name: TypeScript typecheck
-        run: npx tsc --noEmit
+        run: npm run typecheck
 
       # Unit tests for the sync logic (chats, phrases, TTS stats, login storage).
       - name: Unit tests
