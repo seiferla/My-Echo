@@ -90,19 +90,6 @@ class TestVoiceEndpoints(_VoiceTestCase):
         main.mistral_tts.create_voice.assert_not_awaited()
 
     @patch("mistral_tts.delete_voice", new=AsyncMock())
-    @patch("mistral_tts.create_voice")
-    def test_second_upload_replaces_the_old_voice(self, create_voice):
-        create_voice.side_effect = ["voice-1", "voice-2"]
-
-        self.assertEqual(self._upload().json()["voiceId"], "voice-1")
-        r = self._upload(name="Second")
-
-        self.assertEqual(r.json()["voiceId"], "voice-2")
-        main.mistral_tts.delete_voice.assert_awaited_once_with("voice-1")
-        # Only one row remains.
-        self.assertEqual(self.client.get("/voice").json()["voiceId"], "voice-2")
-
-    @patch("mistral_tts.delete_voice", new=AsyncMock())
     @patch("mistral_tts.create_voice", new=AsyncMock(return_value="voice-a"))
     def test_delete_removes_the_voice(self):
         self._upload()
@@ -158,6 +145,130 @@ class TestVoiceMistralErrors(_VoiceTestCase):
         self.assertEqual(r.json(), {"status": "deleted"})
         self.assertIsNone(self.client.get("/voice").json())
         self.assertTrue(any("could not delete voice voice-1 at Mistral" in line for line in logs.lines), logs.lines)
+
+
+class _ReplaceVoiceTestCase(_VoiceTestCase):
+    def setUp(self):
+        super().setUp()
+        self.calls = []
+        self.create_voice = self._start(
+            "mistral_tts.create_voice", AsyncMock(side_effect=self._create)
+        )
+        self.delete_voice = self._start(
+            "mistral_tts.delete_voice", AsyncMock(side_effect=self._delete)
+        )
+        self.new_voice_id = "voice-2"
+
+    def _start(self, target, mock):
+        patcher = patch(target, new=mock)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        return mock
+
+    async def _create(self, *args):
+        self.calls.append("create")
+        if isinstance(self.new_voice_id, Exception):
+            raise self.new_voice_id
+        return self.new_voice_id
+
+    async def _delete(self, voice_id):
+        self.calls.append(f"delete:{voice_id}")
+
+    def given_stored_voice(self, voice_id="voice-1"):
+        self.new_voice_id = voice_id
+        self.assertEqual(self._upload(name="First").status_code, 200)
+        self.calls.clear()
+        self.delete_voice.reset_mock()
+
+    def record_store_calls(self):
+        real_set_user_voice = main.set_user_voice
+
+        async def recording(*args):
+            self.calls.append("store")
+            return await real_set_user_voice(*args)
+
+        self._start("main.set_user_voice", recording)
+
+    def stored_voice_id(self):
+        return self.client.get("/voice").json()["voiceId"]
+
+
+class TestUploadFailsWhileUserHasAVoice(_ReplaceVoiceTestCase):
+    def test_answers_502_and_keeps_the_old_voice(self):
+        self.given_stored_voice("voice-1")
+        self.new_voice_id = RuntimeError("sample rejected")
+
+        r = self._upload(name="Second")
+
+        self.assertEqual(r.status_code, 502)
+        self.assertEqual(self.stored_voice_id(), "voice-1")
+
+    def test_does_not_delete_the_old_voice_at_mistral(self):
+        self.given_stored_voice("voice-1")
+        self.new_voice_id = RuntimeError("sample rejected")
+
+        self._upload(name="Second")
+
+        self.delete_voice.assert_not_awaited()
+
+
+class TestUploadReplacesTheVoice(_ReplaceVoiceTestCase):
+    def test_stores_the_new_voice_and_deletes_the_old_one(self):
+        self.given_stored_voice("voice-1")
+        self.new_voice_id = "voice-2"
+
+        r = self._upload(name="Second")
+
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["voiceId"], "voice-2")
+        self.assertEqual(self.stored_voice_id(), "voice-2")
+        self.delete_voice.assert_awaited_once_with("voice-1")
+
+    def test_deletes_the_old_voice_after_the_new_one_is_created_and_stored(self):
+        self.given_stored_voice("voice-1")
+        self.new_voice_id = "voice-2"
+        self.record_store_calls()
+
+        self._upload(name="Second")
+
+        self.assertEqual(self.calls, ["create", "store", "delete:voice-1"])
+
+
+class TestDeletingTheOldVoiceFails(_ReplaceVoiceTestCase):
+    def test_upload_still_succeeds_and_the_failure_is_logged(self):
+        self.given_stored_voice("voice-1")
+        self.new_voice_id = "voice-2"
+        self.delete_voice.side_effect = RuntimeError("Mistral down")
+
+        with self.assertLogs("myecho.tts", level="WARNING") as logs:
+            r = self._upload(name="Second")
+
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self.stored_voice_id(), "voice-2")
+        self.assertIn("could not delete old voice voice-1", "\n".join(logs.output))
+
+
+class TestFirstUpload(_ReplaceVoiceTestCase):
+    def test_deletes_nothing_at_mistral(self):
+        self.new_voice_id = "voice-1"
+
+        r = self._upload()
+
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self.stored_voice_id(), "voice-1")
+        self.delete_voice.assert_not_awaited()
+
+
+class TestUploadReturnsTheSameVoiceId(_ReplaceVoiceTestCase):
+    def test_does_not_delete_the_voice_it_just_stored(self):
+        self.given_stored_voice("voice-1")
+        self.new_voice_id = "voice-1"
+
+        r = self._upload(name="Second")
+
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self.stored_voice_id(), "voice-1")
+        self.delete_voice.assert_not_awaited()
 
 
 class TestVoiceIsolation(_VoiceTestCase):

@@ -231,13 +231,9 @@ async def upload_voice(
     if len(data) > VOICE_MAX_BYTES:
         raise HTTPException(413, f"voice sample too large (max {VOICE_MAX_BYTES} bytes)")
 
-    # Replace an existing voice: delete the old one at Mistral first, so no orphan is left.
+    # Replace an existing voice: create and store the new one first, then delete the old one.
+    # A failed upload must never destroy the voice the user already has.
     old = await get_user_voice(user_id)
-    if old and old["voiceId"]:
-        try:
-            await mistral_tts.delete_voice(old["voiceId"])
-        except Exception:
-            logger.warning("could not delete old voice %s", old["voiceId"])
 
     try:
         sample_b64 = base64.b64encode(data).decode()
@@ -249,6 +245,12 @@ async def upload_voice(
     logger.info("voice created: user=%s, bytes=%d, file=%s", user_id[:8], len(data), file.content_type)
 
     await set_user_voice(user_id, voice_id, name, int(time.time() * 1000))
+
+    if old and old["voiceId"] and old["voiceId"] != voice_id:
+        try:
+            await mistral_tts.delete_voice(old["voiceId"])
+        except Exception:
+            logger.warning("could not delete old voice %s", old["voiceId"])
     return await get_user_voice(user_id)
 
 
