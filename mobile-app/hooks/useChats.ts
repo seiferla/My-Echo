@@ -58,7 +58,7 @@ export function useChats() {
 
     const createChat = () => {
         const newChat = createEmptyChat();
-        setChats([newChat, ...chats]);
+        setChats(prevChats => [newChat, ...prevChats]);
         setCurrentChatId(newChat.id);
     };
 
