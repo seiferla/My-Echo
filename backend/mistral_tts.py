@@ -9,6 +9,8 @@ Settings (env, read at import):
 
 Mistral limits new requests per second. 429 and 5xx answers are retried with
 backoff before the first audio byte, so a speech request waits instead of failing.
+All retries together may use at most RETRY_BUDGET seconds; after that the error is raised
+at once, so the app can switch to the on-device voice without a long silence.
 """
 import asyncio
 import base64
@@ -36,6 +38,8 @@ VOICE = os.getenv("TTS_VOICE", "")
 MAX_RETRIES = 3
 RETRY_BASE_DELAY = 0.5
 RETRY_MAX_DELAY = 8.0
+# The app gives up after 10 s; normal backoff (0.5 + 1 + 2 s plus jitter) must fit, so short overloads still end with the user's own voice.
+RETRY_BUDGET = 4.5
 
 # Shown at /metrics as mistral_429_total.
 MISTRAL_429 = Counter("mistral_429", "Mistral answered HTTP 429 (too many requests)")
@@ -122,23 +126,24 @@ async def _iter_audio(response) -> AsyncIterator[bytes]:
 class _RetryAfter(Exception):
     """Internal signal: Mistral was busy before any audio. Wait `delay` seconds, then try again."""
 
-    def __init__(self, delay: float):
+    def __init__(self, delay: float, error: httpx.HTTPStatusError):
         super().__init__(delay)
         self.delay = delay
+        self.error = error
 
 
 async def _check_response(response: httpx.Response, attempt: int, voice: str) -> None:
     """Returns if the answer is fine. Raises _RetryAfter for a retryable error, else the error."""
     try:
         response.raise_for_status()
-    except httpx.HTTPStatusError:
+    except httpx.HTTPStatusError as error:
         await response.aread()
         _log_api_error("TTS", response, voice)
         if response.status_code == 429:
             MISTRAL_429.inc()
         if not _is_retryable(response.status_code) or attempt == MAX_RETRIES:
             raise
-        raise _RetryAfter(_retry_delay(attempt, response)) from None
+        raise _RetryAfter(_retry_delay(attempt, response), error) from None
 
 
 async def _attempt(
@@ -163,7 +168,20 @@ def _log_first_audio(t_start: float, text: str, voice: str) -> None:
     )
 
 
-async def _wait_before_retry(retry: _RetryAfter, attempt: int) -> None:
+def _elapsed(t_start: float) -> float:
+    return time.monotonic() - t_start
+
+
+async def _wait_before_retry(retry: _RetryAfter, attempt: int, t_start: float) -> None:
+    """Waits for the next try. Raises the original error if the wait would break RETRY_BUDGET."""
+    elapsed = _elapsed(t_start)
+    if elapsed + retry.delay > RETRY_BUDGET:
+        logger.info(
+            "Mistral busy, retry budget used up (%.1f s waited, next wait %.1f s), giving up",
+            elapsed,
+            retry.delay,
+        )
+        raise retry.error from None
     logger.info("Mistral busy, retry %d/%d in %.1f s", attempt + 1, MAX_RETRIES, retry.delay)
     await asyncio.sleep(retry.delay)
 
@@ -188,7 +206,7 @@ async def stream(text: str, voice_id: str = "") -> AsyncIterator[bytes]:
                             yield chunk
                     return
                 except _RetryAfter as retry:
-                    await _wait_before_retry(retry, attempt)
+                    await _wait_before_retry(retry, attempt, t_start)
     finally:
         logger.info(
             "TTS finished: %d ms total, %d audio chunks, %d bytes",

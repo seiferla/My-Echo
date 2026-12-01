@@ -122,6 +122,22 @@ def _no_sleep():
     return patch("mistral_tts.asyncio.sleep", new_callable=AsyncMock)
 
 
+@contextlib.contextmanager
+def _fake_clock(request_time: float = 0.0):
+    """No real sleeping. Every failed request takes request_time, every sleep moves the clock."""
+    now = [0.0]
+
+    def elapsed(t_start):
+        now[0] += request_time
+        return now[0]
+
+    async def sleep(seconds):
+        now[0] += seconds
+
+    with patch("mistral_tts._elapsed", elapsed), patch("mistral_tts.asyncio.sleep", AsyncMock(side_effect=sleep)) as mock:
+        yield mock
+
+
 def _count_429() -> float:
     return mistral_tts.MISTRAL_429._value.get()
 
@@ -367,10 +383,72 @@ class TestStreamRetriesRateLimit(unittest.IsolatedAsyncioTestCase):
 
         sleep.assert_awaited_once_with(2.0)
 
-    async def test_retry_after_header_is_capped(self):
-        _, _, _, sleep = await self._stream(_error(429, {"Retry-After": "120"}), _audio(b"ok"))
 
-        sleep.assert_awaited_once_with(mistral_tts.RETRY_MAX_DELAY)
+class TestStreamRetryBudget(unittest.IsolatedAsyncioTestCase):
+    async def _stream(self, *answers, request_time=0.0, text=f"Hallo {MARKER}"):
+        with _answer_in_turn(*answers) as requests, _fake_clock(request_time) as sleep, LogCapture() as logs:
+            collected = b"".join([c async for c in mistral_tts.stream(text, voice_id="voice-1")])
+        return collected, logs.lines, requests, sleep
+
+    async def _stream_failing(self, *answers, request_time=0.0, text=f"Hallo {MARKER}"):
+        with _answer_in_turn(*answers) as requests, _fake_clock(request_time) as sleep, LogCapture() as logs:
+            with self.assertRaises(httpx.HTTPStatusError) as raised:
+                _ = [c async for c in mistral_tts.stream(text, voice_id="voice-1")]
+        return raised.exception, logs.lines, requests, sleep
+
+    async def test_the_normal_backoff_fits_in_the_budget_and_ends_with_audio(self):
+        with patch("mistral_tts.random.uniform", return_value=0.25):
+            collected, _, requests, sleep = await self._stream(
+                _error(429), _error(429), _error(429), _audio(b"ok")
+            )
+
+        self.assertEqual(collected, b"ok")
+        self.assertEqual(len(requests), 4)
+        self.assertEqual(sleep.await_count, 3)
+
+    async def test_a_long_retry_after_gives_up_at_once_without_waiting(self):
+        error, lines, requests, sleep = await self._stream_failing(
+            _error(429, {"Retry-After": "8"}, body="slow"), _audio(b"ok")
+        )
+
+        self.assertEqual(error.response.status_code, 429)
+        self.assertEqual(error.response.text, "slow")
+        self.assertEqual(len(requests), 1)
+        sleep.assert_not_awaited()
+        self.assertEqual(sum("retry budget used up" in line for line in lines), 1, lines)
+        self.assertFalse([line for line in lines if "retry 1/" in line])
+
+    async def test_it_gives_up_before_a_wait_that_would_cross_the_budget(self):
+        answers = [_error(503), _error(503, {"Retry-After": "4.5"}), _audio(b"ok")]
+
+        error, lines, requests, sleep = await self._stream_failing(*answers)
+
+        self.assertEqual(error.response.status_code, 503)
+        self.assertEqual(len(requests), 2)
+        self.assertEqual(sleep.await_count, 1)
+        self.assertEqual(sum("retry budget used up" in line for line in lines), 1, lines)
+
+    async def test_the_time_of_the_failed_requests_counts_for_the_budget(self):
+        answers = [_error(429), _error(429), _audio(b"ok")]
+
+        _, _, requests, sleep = await self._stream_failing(*answers, request_time=2.0)
+
+        self.assertEqual(len(requests), 2)
+        self.assertEqual(sleep.await_count, 1)
+
+    async def test_the_429_that_ended_in_budget_used_up_is_counted(self):
+        before = _count_429()
+
+        await self._stream_failing(_error(429, {"Retry-After": "8"}))
+
+        self.assertEqual(_count_429() - before, 1)
+
+    async def test_the_text_is_never_logged_when_the_budget_is_used_up(self):
+        _, lines, _, _ = await self._stream_failing(_error(429, {"Retry-After": "8"}))
+
+        self.assertTrue(any("retry budget used up" in line for line in lines), lines)
+        self.assertTrue(any("TTS finished" in line for line in lines), lines)
+        self.assertFalse([line for line in lines if MARKER in line])
 
 
 class TestStreamRetriesServerErrors(unittest.IsolatedAsyncioTestCase):
