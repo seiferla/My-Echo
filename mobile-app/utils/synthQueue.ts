@@ -29,7 +29,6 @@ export function createSynthQueue(synth: SynthFn, onError: (e: unknown) => void =
             if (!stillWanted) forced.add(key);
             return existing;
         }
-        if (!stillWanted) forced.add(key);
 
         const job = tail
             .then(async () => {
