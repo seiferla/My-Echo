@@ -138,6 +138,11 @@ def _fake_clock(request_time: float = 0.0):
         yield mock
 
 
+async def _collect(chunks, into: list) -> None:
+    async for chunk in chunks:
+        into.append(chunk)
+
+
 def _count_429() -> float:
     return mistral_tts.MISTRAL_429._value.get()
 
@@ -480,8 +485,7 @@ class TestStreamDoesNotRetryAfterAudioStarted(unittest.IsolatedAsyncioTestCase):
 
         with _answer_in_turn(_audio_then_broken(b"first"), _audio(b"second")) as requests, _no_sleep() as sleep:
             with self.assertRaises(httpx.ReadError):
-                async for chunk in mistral_tts.stream("Hallo"):
-                    received.append(chunk)
+                await _collect(mistral_tts.stream("Hallo"), received)
 
         self.assertEqual(received, [b"first"])
         self.assertEqual(len(requests), 1)
