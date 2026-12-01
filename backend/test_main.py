@@ -271,8 +271,9 @@ class TestIterAudioWithoutFinalBlankLine(unittest.IsolatedAsyncioTestCase):
 class TestStreamHttpError(unittest.IsolatedAsyncioTestCase):
     async def _stream_failing(self, status=401, body="invalid key", text=f"Hallo {MARKER}"):
         with _answer_in_turn(_error(status, body=body)) as requests, _no_sleep() as sleep, LogCapture() as logs:
+            chunks = mistral_tts.stream(text, voice_id="voice-1")
             with self.assertRaises(httpx.HTTPStatusError) as raised:
-                _ = [c async for c in mistral_tts.stream(text, voice_id="voice-1")]
+                _ = [c async for c in chunks]
         return raised.exception, logs.lines, requests, sleep
 
     async def test_stream_error_is_raised_to_the_caller(self):
@@ -313,8 +314,9 @@ class TestStreamRetriesRateLimit(unittest.IsolatedAsyncioTestCase):
 
     async def _stream_failing(self, *answers, text=f"Hallo {MARKER}"):
         with _answer_in_turn(*answers) as requests, _no_sleep() as sleep, LogCapture() as logs:
+            chunks = mistral_tts.stream(text, voice_id="voice-1")
             with self.assertRaises(httpx.HTTPStatusError) as raised:
-                _ = [c async for c in mistral_tts.stream(text, voice_id="voice-1")]
+                _ = [c async for c in chunks]
         return raised.exception, logs.lines, requests, sleep
 
     async def test_audio_is_streamed_after_two_429_answers(self):
@@ -397,8 +399,9 @@ class TestStreamRetryBudget(unittest.IsolatedAsyncioTestCase):
 
     async def _stream_failing(self, *answers, request_time=0.0, text=f"Hallo {MARKER}"):
         with _answer_in_turn(*answers) as requests, _fake_clock(request_time) as sleep, LogCapture() as logs:
+            chunks = mistral_tts.stream(text, voice_id="voice-1")
             with self.assertRaises(httpx.HTTPStatusError) as raised:
-                _ = [c async for c in mistral_tts.stream(text, voice_id="voice-1")]
+                _ = [c async for c in chunks]
         return raised.exception, logs.lines, requests, sleep
 
     async def test_the_normal_backoff_fits_in_the_budget_and_ends_with_audio(self):
@@ -472,8 +475,9 @@ class TestStreamRetriesServerErrors(unittest.IsolatedAsyncioTestCase):
         answers = [_error(502) for _ in range(mistral_tts.MAX_RETRIES + 1)]
 
         with _answer_in_turn(*answers) as requests, _no_sleep():
+            chunks = mistral_tts.stream("Hallo")
             with self.assertRaises(httpx.HTTPStatusError) as raised:
-                _ = [c async for c in mistral_tts.stream("Hallo")]
+                _ = [c async for c in chunks]
 
         self.assertEqual(raised.exception.response.status_code, 502)
         self.assertEqual(len(requests), mistral_tts.MAX_RETRIES + 1)
@@ -484,8 +488,9 @@ class TestStreamDoesNotRetryAfterAudioStarted(unittest.IsolatedAsyncioTestCase):
         received = []
 
         with _answer_in_turn(_audio_then_broken(b"first"), _audio(b"second")) as requests, _no_sleep() as sleep:
+            chunks = mistral_tts.stream("Hallo")
             with self.assertRaises(httpx.ReadError):
-                await _collect(mistral_tts.stream("Hallo"), received)
+                await _collect(chunks, received)
 
         self.assertEqual(received, [b"first"])
         self.assertEqual(len(requests), 1)
