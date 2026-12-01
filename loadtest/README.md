@@ -14,8 +14,7 @@ The final numbers need the load generator on a separate VM (goals.md).
 ## Run it
 
 ```bash
-python3 -m venv .venv && source .venv/bin/activate
-pip install -r backend/requirements.txt -r loadtest/requirements.txt
+cd backend && uv sync --group loadtest && source .venv/bin/activate && cd ..
 npx supabase start                                 # local Postgres and Auth
 python loadtest/run_baseline.py --quick --users 5  # about 1 minute, tests the setup, results are not kept
 python loadtest/run_baseline.py                    # levels 5, 10, 20, 3 runs each, about 1 hour

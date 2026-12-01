@@ -5,8 +5,12 @@ WORKDIR /app
 # Install uv package manager
 COPY --from=ghcr.io/astral-sh/uv:0.13.1 /uv /uvx /bin/
 
-COPY requirements.txt .
-RUN uv pip install --system --no-cache -r requirements.txt
+ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PROJECT_ENVIRONMENT=/opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
+
+# Install only runtime dependencies from the lock file (no dev tools)
+COPY pyproject.toml uv.lock ./
+RUN uv sync --locked --no-dev --no-install-project --no-cache
 
 COPY . .
 
