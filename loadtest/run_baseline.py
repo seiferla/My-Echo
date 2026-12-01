@@ -119,6 +119,7 @@ def run_once(args, settings, users: int, run_no: int, run_dir: str) -> None:
         "MOCK_TTS_FIRST_AUDIO_MS": str(args.mock_delay_ms),
         "MOCK_TTS_CHUNK_MS": str(args.mock_chunk_ms),
         "RATE_LIMIT_TTS": args.rate_limit,
+        "TTS_QUOTA_CHARS_PER_MONTH": "0",  # never block a load test
         "DATABASE_URL": settings["DATABASE_URL"],
         "SUPABASE_URL": settings["SUPABASE_URL"],
     }

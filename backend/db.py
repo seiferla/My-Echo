@@ -221,3 +221,45 @@ async def delete_user_voice(user_id: str) -> bool:
     async with pool().acquire() as conn:
         result = await conn.execute("DELETE FROM user_voices WHERE user_id = $1", user_id)
     return result == "DELETE 1"
+
+
+# --- Usage metering (G7) --------------------------------------------------------
+
+async def insert_tts_usage(
+    user_id: str, provider: str, voice_id: str | None, chars: int, bytes: int, status: str,
+    http_status: int | None, duration_ms: int, first_audio_ms: int | None,
+) -> None:
+    """Stores one TTS request. Numbers only, never the text."""
+    async with pool().acquire() as conn:
+        await conn.execute(
+            """INSERT INTO tts_usage (user_id, provider, voice_id, chars, bytes, status,
+                                      http_status, duration_ms, first_audio_ms)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)""",
+            user_id, provider, voice_id, chars, bytes, status, http_status, duration_ms, first_audio_ms,
+        )
+
+
+# Start of the current calendar month in UTC.
+_MONTH_START = "date_trunc('month', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'"
+
+
+async def get_monthly_chars(user_id: str) -> int:
+    """Characters of all requests (every status) in the current UTC month."""
+    async with pool().acquire() as conn:
+        return await conn.fetchval(
+            f"SELECT COALESCE(SUM(chars), 0)::bigint FROM tts_usage "
+            f"WHERE user_id = $1 AND created_at >= {_MONTH_START}",
+            user_id,
+        )
+
+
+async def get_usage_summary(user_id: str) -> dict[str, Any]:
+    """Characters and request count of the current UTC month."""
+    async with pool().acquire() as conn:
+        row = await conn.fetchrow(
+            f"SELECT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM') AS month, "
+            f"COALESCE(SUM(chars), 0)::bigint AS chars, COUNT(*)::bigint AS requests "
+            f"FROM tts_usage WHERE user_id = $1 AND created_at >= {_MONTH_START}",
+            user_id,
+        )
+    return {"month": row["month"], "chars": row["chars"], "requests": row["requests"]}

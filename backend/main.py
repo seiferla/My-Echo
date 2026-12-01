@@ -1,9 +1,13 @@
+import asyncio
 import base64
 import logging
 import os
 import time
-from contextlib import asynccontextmanager
+from collections.abc import AsyncIterator
+from contextlib import aclosing, asynccontextmanager
 from typing import Annotated
+
+import httpx
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
@@ -14,15 +18,17 @@ from slowapi.errors import RateLimitExceeded
 
 import mistral_tts
 import mock_tts
+from emotion_tags import apply_emotion_tags
 from auth import CurrentUser, current_user, delete_supabase_user, require_metrics_token
 from db import (
     init_db, close_db, list_chats, upsert_chat, delete_chat,
     get_phrase_store, put_phrase_store, get_tts_stats, merge_tts_stats,
     get_user_voice, set_user_voice, delete_user_voice,
+    insert_tts_usage, get_monthly_chars, get_usage_summary,
 )
 from schemas import (
     MAX_MESSAGE_CHARS, MAX_STAT_DAYS, ChatModel, DayKey, PhraseStoreModel, TtsDayStatModel,
-    VoiceModel,
+    UsageModel, VoiceModel,
 )
 
 logging.basicConfig(level=logging.INFO)
@@ -49,6 +55,9 @@ async def lifespan(app: FastAPI):
         logger.warning("TTS_PROVIDER=mock: there is NO real speech. For load tests only.")
     await init_db()
     yield
+    # Finish pending usage rows before the pool closes, so no request is lost on shutdown.
+    if _usage_tasks:
+        await asyncio.gather(*_usage_tasks, return_exceptions=True)
     await close_db()
 
 
@@ -117,15 +126,109 @@ async def warmup():
     return await mistral_tts.warm_up()
 
 
+DEFAULT_TTS_QUOTA_CHARS = 300_000
+
+
+def _tts_quota_chars() -> int:
+    """Monthly characters per user; 0 = no limit. Read on every request, so tests can change it."""
+    raw = os.getenv("TTS_QUOTA_CHARS_PER_MONTH", "")
+    try:
+        return max(0, int(raw)) if raw.strip() else DEFAULT_TTS_QUOTA_CHARS
+    except ValueError:
+        logger.warning("TTS_QUOTA_CHARS_PER_MONTH is not a number, using %d", DEFAULT_TTS_QUOTA_CHARS)
+        return DEFAULT_TTS_QUOTA_CHARS
+
+
+async def _check_quota(user_id: str, chars: int) -> None:
+    quota = _tts_quota_chars()
+    if not quota:
+        return
+    try:
+        used = await get_monthly_chars(user_id)
+    except Exception as e:
+        # Speech matters more than the limit: if the database fails, let the request pass.
+        logger.warning("quota check failed, request allowed: %s", type(e).__name__)
+        return
+    if used + chars > quota:
+        raise HTTPException(429, "monthly TTS quota exceeded")
+
+
+# Keeps a reference to the running insert tasks, so they are not garbage-collected.
+_usage_tasks: set[asyncio.Task] = set()
+
+
+async def _store_usage(row: dict) -> None:
+    try:
+        await insert_tts_usage(**row)
+    except Exception as e:
+        logger.warning("could not store TTS usage: %s", type(e).__name__)  # never the text
+
+
+def _schedule_usage(row: dict) -> None:
+    """Stores the usage row in the background: it never delays audio and survives a cancelled request."""
+    try:
+        task = asyncio.create_task(_store_usage(row))
+    except RuntimeError:  # no running event loop
+        logger.warning("could not store TTS usage: no event loop")
+        return
+    _usage_tasks.add(task)
+    task.add_done_callback(_usage_tasks.discard)
+
+
+async def _metered(
+    source: AsyncIterator[bytes], user_id: str, provider: str, voice_id: str | None, chars: int,
+) -> AsyncIterator[bytes]:
+    """Passes the audio through unchanged and records one usage row when the stream ends."""
+    t_start = time.monotonic()
+    first_audio_ms = None
+    sent = 0
+    status = "ok"
+    http_status = None
+    try:
+        async with aclosing(source) as audio:
+            async for chunk in audio:
+                if first_audio_ms is None:
+                    first_audio_ms = int((time.monotonic() - t_start) * 1000)
+                sent += len(chunk)
+                yield chunk
+    except httpx.HTTPStatusError as e:
+        status, http_status = "provider_error", e.response.status_code
+        raise
+    except httpx.HTTPError:
+        status = "provider_error"
+        raise
+    except (GeneratorExit, asyncio.CancelledError):  # the client went away
+        status = "aborted"
+        raise
+    except Exception:
+        status = "error"
+        raise
+    finally:
+        _schedule_usage({
+            "user_id": user_id, "provider": provider, "voice_id": voice_id, "chars": chars,
+            "bytes": sent, "status": status, "http_status": http_status,
+            "duration_ms": int((time.monotonic() - t_start) * 1000), "first_audio_ms": first_audio_ms,
+        })
+
+
 @app.get("/stream/tts", dependencies=[Depends(current_user)])
 @limiter.limit(_tts_rate_limit)
 async def stream_tts(
     request: Request,
     text: Annotated[str, Query(min_length=1, max_length=MAX_MESSAGE_CHARS)],
 ):
+    user_id = getattr(request.state, "user_id", None)
+    # What we send to the provider (and what Mistral bills).
+    chars = len(apply_emotion_tags(text))
+    if user_id:
+        await _check_quota(user_id, chars)
+
     if TTS_PROVIDER == "mock":
+        audio = mock_tts.stream(text)
+        if user_id:
+            audio = _metered(audio, user_id, "mock", None, chars)
         return StreamingResponse(
-            mock_tts.stream(text),
+            audio,
             media_type="audio/mpeg",
             headers={
                 "Cache-Control": "no-cache",
@@ -136,12 +239,14 @@ async def stream_tts(
         )
 
     # The user's cloned voice wins over the global default voice.
-    user_id = getattr(request.state, "user_id", None)
     voice = await get_user_voice(user_id) if user_id else None
     voice_id = voice["voiceId"] if voice else ""
 
+    audio = mistral_tts.stream(text, voice_id)
+    if user_id:
+        audio = _metered(audio, user_id, "mistral", voice_id or None, chars)
     return StreamingResponse(
-        mistral_tts.stream(text, voice_id),
+        audio,
         media_type="audio/mpeg",
         headers={"Cache-Control": "no-cache"},
     )
@@ -202,6 +307,14 @@ async def post_stats_tts(stats: dict[DayKey, TtsDayStatModel], user_id: CurrentU
         raise HTTPException(413, f"too many days (max {MAX_STAT_DAYS})")
     await merge_tts_stats(user_id, {day: s.model_dump() for day, s in stats.items()})
     return {"status": "ok"}
+
+
+# --- Usage metering (G7) --------------------------------------------------------
+
+@app.get("/usage", response_model=UsageModel)
+async def get_usage(user_id: CurrentUser):
+    """TTS characters and requests of the current month (UTC), and the monthly quota."""
+    return {**await get_usage_summary(user_id), "quotaChars": _tts_quota_chars()}
 
 
 # --- Voice clone (G3) -----------------------------------------------------------

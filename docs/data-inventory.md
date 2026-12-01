@@ -12,6 +12,7 @@ deletes the user in Supabase Auth; all rows follow through `ON DELETE CASCADE` (
 | Chats and messages (text), local copy | Phone, file per account (`chats.<user_id>.json`) | Offline use, fast start | Stays after logout. Removed only by uninstalling the app | – |
 | Quick phrases and their settings | Supabase Postgres (`phrase_stores`) and phone (`phrases.<user_id>.json`) | Same phrases on every device | Postgres: until account deletion. Phone: stays after logout | Supabase |
 | TTS statistics per day (count, characters, duration, no text) | Supabase Postgres (`tts_daily_stats`) and phone | Statistics page | Postgres: until account deletion. Phone: stays after logout | Supabase |
+| TTS usage per request (time, provider, voice id, character count, audio bytes, status, durations, no text) | Supabase Postgres (`tts_usage`) | Cost per user and monthly quota (G7) | Until account deletion | Supabase |
 | Synthesized audio of messages | Phone only, folder per account (`tts-cache.<user_id>`), at most 100 MB | Replay without network and cost | Oldest files removed above 100 MB, or "Clear cache" in the app. Stays after logout | – |
 | Message text sent for speech | In transit: app → backend → Mistral Voxtral | Speech synthesis | Backend does not store it. Mistral retention unknown | Mistral (location and DPA unknown) |
 | Backend logs | Backend host (Docker logs) | Operation, errors | Host default. No message text: app logs only lengths, the access log drops the query string (tested) | Host |

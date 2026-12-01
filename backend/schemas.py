@@ -57,3 +57,10 @@ class VoiceModel(BaseModel):
     name: str
     createdAt: int
     consentedAt: int
+
+
+class UsageModel(BaseModel):
+    month: str
+    chars: int
+    requests: int
+    quotaChars: int  # 0 = no limit
