@@ -56,13 +56,13 @@ jobs:
 
       - name: Install backend dependencies
         working-directory: backend
-        run: uv pip install --system -r requirements.txt pytest
+        run: uv sync --locked
 
       - name: Backend tests with coverage
         working-directory: backend
         env:
           TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
-        run: pytest --cov --cov-report=xml
+        run: uv run --no-sync pytest --cov --cov-report=xml
 
       # --- Mobile app ------------------------------------------------------------
       - name: Set up Node

@@ -38,21 +38,21 @@ jobs:
 
       - name: Install backend dependencies
         working-directory: backend
-        run: uv pip install --system -r requirements.txt pytest
+        run: uv sync --locked --group loadtest
 
       - name: Run backend tests with coverage
         working-directory: backend
         env:
           TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
         run: |
-          pytest --cov --cov-report=term-missing --cov-report=json
+          uv run --no-sync pytest --cov --cov-report=term-missing --cov-report=json
           COVERAGE=$(python3 -c "import json; d=json.load(open('coverage.json')); print(int(d['totals']['percent_covered_display']))")
           echo "COVERAGE=$COVERAGE" >> $GITHUB_ENV
 
       - name: Run load test unit tests
         run: |
-          uv pip install --system -r loadtest/requirements.txt
-          pytest loadtest
+          cd backend
+          uv run --no-sync pytest ../loadtest
 
       - name: Update coverage badge
         if: github.ref == 'refs/heads/main'
