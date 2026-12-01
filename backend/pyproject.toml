@@ -24,6 +24,10 @@ dev = [
 loadtest = [
     "locust~=2.47.0",
 ]
+# Only needed to build the privacy site for GitHub Pages
+site = [
+    "markdown==3.7",
+]
 
 [tool.uv]
 package = false

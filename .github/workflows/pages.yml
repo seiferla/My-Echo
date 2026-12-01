@@ -39,7 +39,7 @@ jobs:
         uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
 
       - name: Build site
-        run: uv run --no-project --no-build --with markdown==3.7 python scripts/build_privacy_site.py site
+        run: uv run --project backend --locked --no-build --only-group site python scripts/build_privacy_site.py site
 
       # Landing page under /app/. The privacy URLs (/ and /privacy-en.html)
       # stay the same, because they are linked e.g. in the Play Store.

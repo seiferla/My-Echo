@@ -56,7 +56,7 @@ jobs:
 
       - name: Install backend dependencies
         working-directory: backend
-        run: uv sync --locked
+        run: uv sync --locked --no-build
 
       - name: Backend tests with coverage
         working-directory: backend
