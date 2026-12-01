@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { createElement, StrictMode, type ReactNode } from 'react';
 import { act, renderHook } from '@testing-library/react-native';
 import { useChats } from '../useChats';
 import type { Chat, ChatMessage } from '../../utils/types';
@@ -441,6 +442,87 @@ describe('deleteChat', () => {
         expect(result.current.chats[0].id).not.toBe('a');
         expect(mockPushChat).toHaveBeenCalledWith(result.current.chats[0]);
     });
+
+    it('selects the fresh chat when the last chat is deleted', async () => {
+        const { result } = await renderChats([chat('a', NOW - 1000)]);
+
+        await act(async () => {
+            result.current.deleteChat('a');
+        });
+
+        expect(result.current.currentChatId).toBe(result.current.chats[0].id);
+    });
+
+    it('pushes the fresh chat once when the last chat is deleted', async () => {
+        const { result } = await renderChats([chat('a', NOW - 1000)]);
+        mockPushChat.mockClear();
+
+        await act(async () => {
+            result.current.deleteChat('a');
+        });
+
+        expect(mockPushChat).toHaveBeenCalledTimes(1);
+    });
+
+    it('pushes only the current chat when another chat is deleted', async () => {
+        const { result } = await renderChats([chat('c', NOW - 1000), chat('b', NOW - 2000), chat('a', NOW - 3000)]);
+        await act(async () => {
+            result.current.selectChat('b');
+        });
+        mockPushChat.mockClear();
+
+        await act(async () => {
+            result.current.deleteChat('a');
+        });
+
+        expect(mockPushChat).toHaveBeenCalledTimes(1);
+        expect(mockPushChat).toHaveBeenCalledWith(expect.objectContaining({ id: 'b' }));
+    });
+
+    it('deletes in the backend once per delete', async () => {
+        const { result } = await renderChats([chat('b', NOW - 1000), chat('a', NOW - 5000)]);
+
+        await act(async () => {
+            result.current.deleteChat('a');
+        });
+
+        expect(mockDeleteChatRemote).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('deleteChat in Strict Mode', () => {
+    const wrapper = ({ children }: { children: ReactNode }) =>
+        createElement(StrictMode, null, children);
+
+    async function renderStrict(chats: Chat[]) {
+        mockLoadChatsForStart.mockResolvedValue({ chats, later: null });
+        const view = await renderHook(() => useChats(), { wrapper });
+        await act(async () => {});
+        return view;
+    }
+
+    it('pushes exactly one fresh chat when the last chat is deleted', async () => {
+        const { result } = await renderStrict([chat('a', NOW - 1000)]);
+        mockPushChat.mockClear();
+
+        await act(async () => {
+            result.current.deleteChat('a');
+        });
+
+        expect(mockPushChat).toHaveBeenCalledTimes(1);
+        expect(mockPushChat).toHaveBeenCalledWith(result.current.chats[0]);
+        expect(result.current.currentChatId).toBe(result.current.chats[0].id);
+    });
+
+    it('selects the first remaining chat when the current chat is deleted', async () => {
+        const { result } = await renderStrict([chat('c', NOW - 1000), chat('b', NOW - 2000)]);
+
+        await act(async () => {
+            result.current.deleteChat('c');
+        });
+
+        expect(result.current.currentChatId).toBe('b');
+    });
 });
 
 describe('selectChat', () => {
@@ -454,13 +536,4 @@ describe('selectChat', () => {
         expect(result.current.currentChatId).toBe('a');
         expect(result.current.currentChat?.id).toBe('a');
     });
-});
-
-// ---- Known problems (see PR "Findings") ----
-
-describe('known problems in useChats', () => {
-
-    // deleteChat calls setCurrentChatId and pushChat inside the setChats updater.
-    // In React Strict Mode the updater runs twice, so two fresh chats can be pushed.
-    it.todo('deleteChat of the last chat pushes only one fresh chat in Strict Mode');
 });

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Chat, ChatMessage } from '../utils/types';
 import { loadChatsForStart, mergeChats, pushChat, deleteChatRemote, persistLocal } from '../utils/chatSync';
 
@@ -13,6 +13,7 @@ function createEmptyChat(id = Date.now().toString()): Chat {
 export function useChats() {
     const [currentChatId, setCurrentChatId] = useState('1');
     const [chats, setChats] = useState<Chat[]>([]);
+    const freshFromDeleteId = useRef<string | null>(null);
 
     useEffect(() => {
         let alive = true;
@@ -54,7 +55,19 @@ export function useChats() {
         // Push only the current chat, not all of them.
         const current = chats.find((c) => c.id === currentChatId);
         if (current) pushChat(current);
+        // The chat left by deleting the last chat is not the current one yet, so push it here once.
+        const fresh = chats.find((c) => c.id === freshFromDeleteId.current);
+        if (fresh) {
+            freshFromDeleteId.current = null;
+            pushChat(fresh);
+        }
     }, [chats]);
+
+    useEffect(() => {
+        if (chats.length > 0 && !chats.some((c) => c.id === currentChatId)) {
+            setCurrentChatId(chats[0].id);
+        }
+    }, [chats, currentChatId]);
 
     const createChat = () => {
         const newChat = createEmptyChat();
@@ -76,17 +89,11 @@ export function useChats() {
 
     const deleteChat = (id: string) => {
         deleteChatRemote(id);
+        const fresh = createEmptyChat();
+        freshFromDeleteId.current = fresh.id;
         setChats(prevChats => {
             const newChats = prevChats.filter(chat => chat.id !== id);
-            if (newChats.length === 0) {
-                const fresh = createEmptyChat();
-                pushChat(fresh);
-                return [fresh];
-            }
-            if (id === currentChatId) {
-                setCurrentChatId(newChats[0].id);
-            }
-            return newChats;
+            return newChats.length === 0 ? [fresh] : newChats;
         });
     };
 
