@@ -2,7 +2,10 @@ import base64
 import unittest
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import httpx
+
 import mistral_tts
+from testutils import MARKER, LogCapture
 
 
 def _b64(data: bytes) -> str:
@@ -45,6 +48,32 @@ def _install_stream_mock(mock_client_class, chunks):
 
     mock_client_class.return_value = mock_client
     return fake_response
+
+
+class _LinesResponse:
+    """Fake SSE response with exactly the given lines."""
+
+    def __init__(self, lines):
+        self._lines = lines
+
+    async def aiter_lines(self):
+        for line in self._lines:
+            yield line
+
+
+def _audio_line(data: bytes) -> str:
+    return f'data: {{"type": "speech.audio.delta", "audio_data": "{_b64(data)}"}}'
+
+
+def _answer_with(status: int, body: str):
+    """Patches httpx.AsyncClient so every request gets this answer from a real MockTransport."""
+    real_client = httpx.AsyncClient
+
+    def client(**kwargs):
+        transport = httpx.MockTransport(lambda request: httpx.Response(status, text=body))
+        return real_client(transport=transport, **kwargs)
+
+    return patch("mistral_tts.httpx.AsyncClient", client)
 
 
 class TestPayload(unittest.TestCase):
@@ -106,6 +135,21 @@ class TestParseSseEvent(unittest.TestCase):
         self.assertEqual(chunks, [])
 
 
+class TestParseSseEventUnusableInput(unittest.TestCase):
+    def test_unusable_events_give_no_audio_and_are_not_done(self):
+        cases = {
+            "no data lines": [],
+            "empty data line": [""],
+            "invalid base64": ['{"type": "speech.audio.delta", "audio_data": "abc"}'],
+        }
+        for name, data_lines in cases.items():
+            with self.subTest(name):
+                done, chunks = mistral_tts._parse_sse_event(data_lines)
+
+                self.assertFalse(done)
+                self.assertEqual(chunks, [])
+
+
 class TestIterAudio(unittest.IsolatedAsyncioTestCase):
     """Tests for _iter_audio."""
 
@@ -135,6 +179,50 @@ class TestStream(unittest.IsolatedAsyncioTestCase):
         b"".join([c async for c in mistral_tts.stream("Hallo", voice_id="user-voice")])
 
         mock_payload.assert_called_once_with("Hallo", "user-voice")
+
+
+class TestIterAudioWithoutFinalBlankLine(unittest.IsolatedAsyncioTestCase):
+    async def test_event_left_in_the_buffer_still_yields_its_audio(self):
+        response = _LinesResponse([_audio_line(b"first"), "", _audio_line(b"last")])
+
+        collected = [c async for c in mistral_tts._iter_audio(response)]
+
+        self.assertEqual(collected, [b"first", b"last"])
+
+    async def test_unusable_event_left_in_the_buffer_yields_nothing(self):
+        response = _LinesResponse(["data: not json"])
+
+        collected = [c async for c in mistral_tts._iter_audio(response)]
+
+        self.assertEqual(collected, [])
+
+
+class TestStreamHttpError(unittest.IsolatedAsyncioTestCase):
+    async def _stream_failing(self, status=429, body="rate limited", text=f"Hallo {MARKER}"):
+        with _answer_with(status, body), LogCapture() as logs:
+            with self.assertRaises(httpx.HTTPStatusError) as raised:
+                _ = [c async for c in mistral_tts.stream(text, voice_id="voice-1")]
+        return raised.exception, logs.lines
+
+    async def test_stream_error_is_raised_to_the_caller(self):
+        error, _ = await self._stream_failing(status=429)
+
+        self.assertEqual(error.response.status_code, 429)
+
+    async def test_stream_error_is_logged_with_status_voice_and_answer(self):
+        _, lines = await self._stream_failing(status=429, body="rate limited")
+
+        warnings = [line for line in lines if "Mistral TTS failed" in line]
+        self.assertEqual(len(warnings), 1, lines)
+        self.assertIn("HTTP 429", warnings[0])
+        self.assertIn("voice=voice-1", warnings[0])
+        self.assertIn("rate limited", warnings[0])
+
+    async def test_stream_error_never_logs_the_text(self):
+        _, lines = await self._stream_failing()
+
+        self.assertTrue(any("TTS finished" in line for line in lines), lines)
+        self.assertFalse([line for line in lines if MARKER in line])
 
 
 class TestWarmup(unittest.IsolatedAsyncioTestCase):
@@ -236,6 +324,28 @@ class TestCreateVoice(unittest.IsolatedAsyncioTestCase):
 
         with self.assertRaises(httpx.HTTPStatusError):
             await mistral_tts.create_voice("aGVsbG8=", "sample.mp3", "My voice")
+
+
+class TestCreateVoiceHttpError(unittest.IsolatedAsyncioTestCase):
+    async def _create_failing(self):
+        with _answer_with(400, "bad sample"), LogCapture() as logs:
+            with self.assertRaises(httpx.HTTPStatusError) as raised:
+                await mistral_tts.create_voice(MARKER, "sample.mp3", "My voice")
+        return raised.exception, logs.lines
+
+    async def test_http_error_is_raised_to_the_caller(self):
+        error, _ = await self._create_failing()
+
+        self.assertEqual(error.response.status_code, 400)
+
+    async def test_http_error_is_logged_without_the_sample(self):
+        _, lines = await self._create_failing()
+
+        warnings = [line for line in lines if "Mistral create voice failed" in line]
+        self.assertEqual(len(warnings), 1, lines)
+        self.assertIn("HTTP 400", warnings[0])
+        self.assertIn("bad sample", warnings[0])
+        self.assertFalse([line for line in lines if MARKER in line])
 
 
 class TestDeleteVoice(unittest.IsolatedAsyncioTestCase):

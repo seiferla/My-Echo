@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 
 import main
 from auth import current_user
-from testutils import TEST_DB, USER_A, USER_B, clear_user_data, prepare_schema
+from testutils import MARKER, TEST_DB, USER_A, USER_B, LogCapture, clear_user_data, prepare_schema
 
 
 class _VoiceTestCase(unittest.TestCase):
@@ -118,6 +118,48 @@ class TestVoiceEndpoints(_VoiceTestCase):
         self.assertEqual(self.client.delete("/voice").status_code, 404)
 
 
+class TestVoiceMistralErrors(_VoiceTestCase):
+    def _upload_first_voice(self):
+        with patch("mistral_tts.create_voice", new=AsyncMock(return_value="voice-1")):
+            self.assertEqual(self._upload().status_code, 200)
+
+    @patch("mistral_tts.create_voice", new=AsyncMock(return_value="voice-2"))
+    @patch("mistral_tts.delete_voice", new=AsyncMock(side_effect=Exception("gone")))
+    def test_upload_goes_on_when_deleting_the_old_voice_fails(self):
+        self._upload_first_voice()
+
+        with LogCapture() as logs:
+            r = self._upload(name="Second")
+
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["voiceId"], "voice-2")
+        self.assertTrue(any("could not delete old voice voice-1" in line for line in logs.lines), logs.lines)
+
+    @patch("mistral_tts.create_voice", new=AsyncMock(side_effect=Exception("quota exceeded")))
+    def test_upload_answers_502_and_stores_nothing_when_creation_fails(self):
+        with LogCapture() as logs:
+            r = self._upload(content=MARKER.encode())
+
+        self.assertEqual(r.status_code, 502)
+        self.assertIn("Mistral voice creation failed", r.json()["detail"])
+        self.assertIn("quota exceeded", r.json()["detail"])
+        self.assertIsNone(self.client.get("/voice").json())
+        self.assertTrue(any("voice upload failed" in line for line in logs.lines), logs.lines)
+        self.assertFalse([line for line in logs.lines if MARKER in line])
+
+    @patch("mistral_tts.delete_voice", new=AsyncMock(side_effect=Exception("gone")))
+    def test_delete_still_removes_the_stored_voice_when_mistral_fails(self):
+        self._upload_first_voice()
+
+        with LogCapture() as logs:
+            r = self.client.delete("/voice")
+
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json(), {"status": "deleted"})
+        self.assertIsNone(self.client.get("/voice").json())
+        self.assertTrue(any("could not delete voice voice-1 at Mistral" in line for line in logs.lines), logs.lines)
+
+
 class TestVoiceIsolation(_VoiceTestCase):
     @patch("mistral_tts.create_voice", new=AsyncMock(return_value="voice-a"))
     def test_other_user_cannot_see_or_delete_the_voice(self):
@@ -165,3 +207,17 @@ class TestAccountDeletion(_VoiceTestCase):
 
         self.assertEqual(r.status_code, 502)
         main.mistral_tts.delete_voice.assert_not_awaited()
+
+    @patch("mistral_tts.delete_voice", new=AsyncMock(side_effect=Exception("gone")))
+    @patch("main.delete_supabase_user", new=AsyncMock())
+    def test_delete_account_answers_deleted_when_the_mistral_voice_delete_fails(self):
+        with patch("mistral_tts.create_voice", new=AsyncMock(return_value="voice-a")):
+            self._upload()
+
+        with LogCapture() as logs:
+            r = self.client.delete("/account")
+
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json(), {"status": "deleted"})
+        main.delete_supabase_user.assert_awaited_once_with(USER_A)
+        self.assertTrue(any("could not delete voice voice-a after account deletion" in line for line in logs.lines), logs.lines)
