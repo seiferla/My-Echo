@@ -239,8 +239,9 @@ class TestMeteredUnit(unittest.IsolatedAsyncioTestCase):
             yield b"abc"
             raise httpx.ConnectError("no route")
 
+        audio = source()
         with self.assertRaises(httpx.ConnectError):
-            await self._run(source())
+            await self._run(audio)
 
         self.assertEqual(len(self.rows), 1)
         self.assertEqual(self.rows[0]["status"], "provider_error")
@@ -256,8 +257,9 @@ class TestMeteredUnit(unittest.IsolatedAsyncioTestCase):
                     raise error
                     yield b""  # makes this an async generator
 
+                audio = source()
                 with self.assertRaises(type(error)):
-                    await self._run(source())
+                    await self._run(audio)
 
                 self.assertEqual([r["status"] for r in self.rows], ["error"])
                 self.assertIsNone(self.rows[0]["http_status"])
