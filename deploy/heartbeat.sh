@@ -9,10 +9,13 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 # Read one value from .env without sourcing it (same as deploy.sh).
-env_get() { grep -E "^$1=" .env | tail -n 1 | cut -d= -f2- || true; }
+env_get() {
+  local key="$1"
+  grep -E "^${key}=" .env | tail -n 1 | cut -d= -f2- || true
+}
 
 PING_URL=$(env_get HEALTHCHECKS_PING_URL)
-[ -n "$PING_URL" ] || exit 0 # not configured: do nothing
+[[ -n "$PING_URL" ]] || exit 0 # not configured: do nothing
 DOMAIN=$(env_get DOMAIN)
 
 if curl -fsS -o /dev/null --max-time 10 "https://$DOMAIN/health"; then
