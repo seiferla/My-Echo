@@ -167,10 +167,11 @@ async def _store_usage(row: dict) -> None:
 def _schedule_usage(row: dict) -> None:
     """Stores the usage row in the background: it never delays audio and survives a cancelled request."""
     try:
-        task = asyncio.create_task(_store_usage(row))
+        loop = asyncio.get_running_loop()
     except RuntimeError:  # no running event loop
         logger.warning("could not store TTS usage: no event loop")
         return
+    task = loop.create_task(_store_usage(row))
     _usage_tasks.add(task)
     task.add_done_callback(_usage_tasks.discard)
 
@@ -211,7 +212,11 @@ async def _metered(
         })
 
 
-@app.get("/stream/tts", dependencies=[Depends(current_user)])
+@app.get(
+    "/stream/tts",
+    dependencies=[Depends(current_user)],
+    responses={429: {"description": "Rate limit or monthly TTS quota exceeded"}},
+)
 @limiter.limit(_tts_rate_limit)
 async def stream_tts(
     request: Request,
