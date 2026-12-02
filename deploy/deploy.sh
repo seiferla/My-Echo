@@ -35,6 +35,7 @@ if [ "${provider:-mistral}" = "mistral" ] && [ -z "$(env_get TTS_API_KEY)" ]; th
   fail "TTS_API_KEY is empty (or set TTS_PROVIDER=mock for a test without costs)"
 fi
 DOMAIN=$(env_get DOMAIN)
+[ -n "$(env_get NTFY_TOPIC)" ] || echo "WARNING: NTFY_TOPIC is empty, Gatus sends no alerts"
 echo "ok"
 
 if [ "$PULL" -eq 1 ]; then

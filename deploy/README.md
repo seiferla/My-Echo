@@ -63,6 +63,40 @@ docker compose logs caddy --tail 50
 | Caddy certificate error | DNS does not point to the server, or port 80 blocked |
 | `permission denied ... docker.sock` | not logged in again after `setup.sh` |
 
+## Monitoring + alerts
+
+Two parts, both free:
+
+| Part | Checks | Alarm via |
+|---|---|---|
+| **Gatus** (container `myecho-gatus`, config `gatus/config.yaml`) | public `/health` + TLS certificate, backend direct, Mistral, Supabase | ntfy push |
+| **heartbeat.sh** (cron, every minute) | whole VM down, or `/health` fails | healthchecks.io (e-mail/push) |
+
+Gatus checks every 30 s and alarms after 4 failed checks in a row (~2 min), also for Mistral
+(voice is the core feature). One short hiccup, e.g. a restart during deploy, gives no alarm.
+It sends a second message when it works again.
+
+Once:
+
+1. ntfy: install the ntfy app, create a topic name with `echo myecho-$(openssl rand -hex 12)`,
+   subscribe to it in the app, put it into `.env` as `NTFY_TOPIC`.
+2. healthchecks.io: create a check (period 1 min, grace 3 min), copy the ping URL into `.env`
+   as `HEALTHCHECKS_PING_URL`, add a cron line (`crontab -e`):
+
+   ```
+   * * * * * /home/<user>/My-Echo/deploy/heartbeat.sh
+   ```
+
+3. `./deploy.sh`
+
+Test the alarm: `docker compose stop backend`, wait ~2 min (push arrives), then `docker compose start backend`.
+
+Gatus web UI (not public), from your laptop:
+
+```bash
+ssh -L 8080:localhost:8080 <user>@<server>   # then open http://localhost:8080
+```
+
 ## Backup / restore (G4)
 
 ```bash
