@@ -33,6 +33,22 @@ services:
       - caddy_data:/data # keeps the TLS certificates
       - caddy_config:/config
 
+  # Health checks + push alerts (gatus/config.yaml). Gets only the values it needs, not the whole .env.
+  gatus:
+    image: twinproduction/gatus:v5.38.0
+    container_name: myecho-gatus
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN}
+      SUPABASE_URL: ${SUPABASE_URL}
+      NTFY_TOPIC: ${NTFY_TOPIC:-}
+    ports:
+      - "127.0.0.1:8080:8080" # web UI only on the server itself (SSH tunnel), never public
+    volumes:
+      - ./gatus/config.yaml:/config/config.yaml:ro
+      - gatus_data:/data
+
 volumes:
   caddy_data:
   caddy_config:
+  gatus_data:

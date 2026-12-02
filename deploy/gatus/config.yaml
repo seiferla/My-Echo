@@ -1,0 +1,70 @@
+# Gatus: health checks + push alerts (ntfy) for the myEcho backend.
+# ${VAR} values come from the environment of the gatus container (docker-compose.yml).
+# Web UI: only on the server (127.0.0.1:8080), open it with an SSH tunnel (see README).
+#
+# Tuning rule: check often, alarm only after several failures IN A ROW.
+#   - one short hiccup (deploy restart, network blip) -> no alarm
+#   - a real outage -> alarm after ~2 min
+# Voice is the core of myEcho, so Mistral is as strict as the backend.
+
+storage:
+  type: sqlite
+  path: /data/gatus.db # history survives a restart
+
+alerting:
+  ntfy:
+    url: "https://ntfy.sh"
+    topic: "${NTFY_TOPIC}" # the topic name is the secret: anyone who knows it can read it
+    priority: 4 # high: phone makes a sound
+    default-alert:
+      failure-threshold: 4 # 4 x 30 s in a row = alarm after ~2 min
+      success-threshold: 2 # 2 good checks in a row = "resolved" (no flapping messages)
+      send-on-resolved: true
+
+endpoints:
+  # 1) The path the app uses: Internet -> Caddy (TLS) -> backend.
+  - name: public-api
+    group: myecho
+    url: "https://${DOMAIN}/health"
+    interval: 30s
+    conditions:
+      - "[STATUS] == 200"
+      # /health also calls Mistral (5 s timeout), so a low limit gives false alarms.
+      # 8 s means "hangs", a slow Mistral shows up in check 3.
+      - "[RESPONSE_TIME] < 8000"
+      - "[CERTIFICATE_EXPIRATION] > 336h" # Caddy renews early; < 14 days means renewal is broken
+    alerts:
+      - type: ntfy
+
+  # 2) Backend directly (Docker network). If only #1 fails, the problem is Caddy/DNS/TLS.
+  - name: backend
+    group: myecho
+    url: "http://backend:4444/health"
+    interval: 30s
+    conditions:
+      - "[STATUS] == 200"
+    alerts:
+      - type: ntfy
+
+  # 3) Mistral TTS, read from /health. Strict: the expo-speech fallback is not the user's own voice.
+  - name: mistral-tts
+    group: providers
+    url: "http://backend:4444/health"
+    interval: 30s
+    conditions:
+      - "[BODY].status == ok"
+    alerts:
+      - type: ntfy
+
+  # 4) Supabase reachable (login + DB). No key is sent, so 401 is the expected answer;
+  #    only no connection or a 5xx means Supabase has a problem.
+  - name: supabase
+    group: providers
+    url: "${SUPABASE_URL}/auth/v1/health"
+    interval: 1m
+    conditions:
+      - "[CONNECTED] == true"
+      - "[STATUS] < 500"
+    alerts:
+      - type: ntfy
+        failure-threshold: 3 # 3 x 1 min
