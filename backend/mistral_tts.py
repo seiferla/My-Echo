@@ -6,15 +6,24 @@ Settings (env, read at import):
   TTS_VOICE      voice id (preset or custom); empty = model default voice
   MISTRAL_BASE_URL  API address, default https://api.eu.mistral.ai (EU endpoint).
                  The EU endpoint covers inference only, not the storage of cloned voices.
+
+Mistral limits new requests per second. 429 and 5xx answers are retried with
+backoff before the first audio byte, so a speech request waits instead of failing.
+All retries together may use at most RETRY_BUDGET seconds; after that the error is raised
+at once, so the app can switch to the on-device voice without a long silence.
 """
+import asyncio
 import base64
 import json
 import logging
 import os
+import random
 import time
 from collections.abc import AsyncIterator
+from contextlib import aclosing
 
 import httpx
+from prometheus_client import Counter
 
 from emotion_tags import apply_emotion_tags
 
@@ -24,6 +33,16 @@ API_KEY = os.getenv("TTS_API_KEY", "")
 BASE_URL = os.getenv("MISTRAL_BASE_URL", "https://api.eu.mistral.ai").rstrip("/")
 MODEL = os.getenv("TTS_MODEL", "voxtral-mini-tts-3-0")
 VOICE = os.getenv("TTS_VOICE", "")
+
+# Retries of 429 and 5xx (before any audio was sent). Wait = base * 2^attempt + jitter, capped.
+MAX_RETRIES = 3
+RETRY_BASE_DELAY = 0.5
+RETRY_MAX_DELAY = 8.0
+# The app gives up after 10 s; normal backoff (0.5 + 1 + 2 s plus jitter) must fit, so short overloads still end with the user's own voice.
+RETRY_BUDGET = 4.5
+
+# Shown at /metrics as mistral_429_total.
+MISTRAL_429 = Counter("mistral_429", "Mistral answered HTTP 429 (too many requests)")
 
 # Generous streaming timeout so long messages finish.
 TIMEOUT = httpx.Timeout(connect=10.0, read=120.0, write=10.0, pool=10.0)
@@ -36,6 +55,19 @@ def _url(path: str) -> str:
 
 def _headers() -> dict:
     return {"Authorization": f"Bearer {API_KEY}"}
+
+
+def _is_retryable(status_code: int) -> bool:
+    return status_code == 429 or status_code >= 500
+
+
+def _retry_delay(attempt: int, response: httpx.Response) -> float:
+    """Seconds to wait before the next try. Uses Retry-After (seconds) if Mistral sends it."""
+    try:
+        return min(float(response.headers["retry-after"]), RETRY_MAX_DELAY)
+    except (KeyError, ValueError, TypeError):
+        pass
+    return min(RETRY_BASE_DELAY * 2**attempt, RETRY_MAX_DELAY) + random.uniform(0, 0.25)
 
 
 def _payload(text: str, voice_id: str = "") -> dict:
@@ -91,38 +123,90 @@ async def _iter_audio(response) -> AsyncIterator[bytes]:
             yield chunk
 
 
+class _RetryAfter(Exception):
+    """Internal signal: Mistral was busy before any audio. Wait `delay` seconds, then try again."""
+
+    def __init__(self, delay: float, error: httpx.HTTPStatusError):
+        super().__init__(delay)
+        self.delay = delay
+        self.error = error
+
+
+async def _check_response(response: httpx.Response, attempt: int, voice: str) -> None:
+    """Returns if the answer is fine. Raises _RetryAfter for a retryable error, else the error."""
+    try:
+        response.raise_for_status()
+    except httpx.HTTPStatusError as error:
+        await response.aread()
+        _log_api_error("TTS", response, voice)
+        if response.status_code == 429:
+            MISTRAL_429.inc()
+        if not _is_retryable(response.status_code) or attempt == MAX_RETRIES:
+            raise
+        raise _RetryAfter(_retry_delay(attempt, response), error) from None
+
+
+async def _attempt(
+    client: httpx.AsyncClient, text: str, voice_id: str, attempt: int
+) -> AsyncIterator[bytes]:
+    """One request to Mistral. Yields audio chunks, or raises _RetryAfter before the first one."""
+    async with client.stream(
+        "POST", _url("audio/speech"), json=_payload(text, voice_id), headers=_headers()
+    ) as response:
+        await _check_response(response, attempt, voice_id or VOICE)
+        async for chunk in _iter_audio(response):
+            yield chunk
+
+
+def _log_first_audio(t_start: float, text: str, voice: str) -> None:
+    logger.info(
+        "TTS first audio: %d ms total, chars=%d, model=%s, voice=%s",
+        int((time.monotonic() - t_start) * 1000),
+        len(text),
+        MODEL,
+        voice or "default",
+    )
+
+
+def _elapsed(t_start: float) -> float:
+    return time.monotonic() - t_start
+
+
+async def _wait_before_retry(retry: _RetryAfter, attempt: int, t_start: float) -> None:
+    """Waits for the next try. Raises the original error if the wait would break RETRY_BUDGET."""
+    elapsed = _elapsed(t_start)
+    if elapsed + retry.delay > RETRY_BUDGET:
+        logger.info(
+            "Mistral busy, retry budget used up (%.1f s waited, next wait %.1f s), giving up",
+            elapsed,
+            retry.delay,
+        )
+        raise retry.error from None
+    logger.info("Mistral busy, retry %d/%d in %.1f s", attempt + 1, MAX_RETRIES, retry.delay)
+    await asyncio.sleep(retry.delay)
+
+
 async def stream(text: str, voice_id: str = "") -> AsyncIterator[bytes]:
     """Yields the MP3 audio of the text chunk by chunk, spoken with the given voice."""
     t_start = time.monotonic()
-    first_audio_logged = False
     chunk_count = 0
     byte_count = 0
     voice = voice_id or VOICE
 
     try:
         async with httpx.AsyncClient(timeout=TIMEOUT) as client:
-            async with client.stream(
-                "POST", _url("audio/speech"), json=_payload(text, voice_id), headers=_headers()
-            ) as response:
+            for attempt in range(MAX_RETRIES + 1):
                 try:
-                    response.raise_for_status()
-                except httpx.HTTPStatusError:
-                    await response.aread()
-                    _log_api_error("TTS", response, voice)
-                    raise
-                async for chunk in _iter_audio(response):
-                    if not first_audio_logged:
-                        first_audio_logged = True
-                        logger.info(
-                            "TTS first audio: %d ms total, chars=%d, model=%s, voice=%s",
-                            int((time.monotonic() - t_start) * 1000),
-                            len(text),
-                            MODEL,
-                            voice or "default",
-                        )
-                    chunk_count += 1
-                    byte_count += len(chunk)
-                    yield chunk
+                    async with aclosing(_attempt(client, text, voice_id, attempt)) as chunks:
+                        async for chunk in chunks:
+                            if chunk_count == 0:
+                                _log_first_audio(t_start, text, voice)
+                            chunk_count += 1
+                            byte_count += len(chunk)
+                            yield chunk
+                    return
+                except _RetryAfter as retry:
+                    await _wait_before_retry(retry, attempt, t_start)
     finally:
         logger.info(
             "TTS finished: %d ms total, %d audio chunks, %d bytes",

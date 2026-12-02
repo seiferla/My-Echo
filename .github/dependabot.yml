@@ -54,7 +54,7 @@ updates:
           - "version-update:semver-minor"
     open-pull-requests-limit: 5
 
-  - package-ecosystem: "pip"
+  - package-ecosystem: "uv"
     directory: "/backend"
     schedule:
       interval: "daily"
