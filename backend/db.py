@@ -254,12 +254,12 @@ async def get_monthly_chars(user_id: str) -> int:
 
 
 async def get_usage_summary(user_id: str) -> dict[str, Any]:
-    """Characters and request count of the current UTC month."""
+    """Characters and request count of the current UTC month. Only successful requests: what was really spoken."""
     async with pool().acquire() as conn:
         row = await conn.fetchrow(
             f"SELECT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM') AS month, "
             f"COALESCE(SUM(chars), 0)::bigint AS chars, COUNT(*)::bigint AS requests "
-            f"FROM tts_usage WHERE user_id = $1 AND created_at >= {_MONTH_START}",
+            f"FROM tts_usage WHERE user_id = $1 AND status = 'ok' AND created_at >= {_MONTH_START}",
             user_id,
         )
     return {"month": row["month"], "chars": row["chars"], "requests": row["requests"]}

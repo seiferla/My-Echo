@@ -5,10 +5,13 @@ create table public.tts_usage (
     id             bigint generated always as identity primary key,
     user_id        uuid        not null references auth.users (id) on delete cascade,
     created_at     timestamptz not null default now(),
-    provider       text        not null check (provider in ('mistral', 'mock')),
-    -- null = default voice. Mistral reports no usage per voice, so we keep it ourselves.
+    -- Any provider name ('mistral', 'mock', a later one): no fixed list, so a provider switch needs no migration.
+    provider       text        not null check (length(provider) > 0),
+    -- The voice that was used: the user's cloned voice, else TTS_VOICE. Null = the provider's own default voice.
+    -- Mistral reports no usage per voice, so we keep it ourselves. A voice id only makes sense together with provider.
     voice_id       text,
-    -- Characters sent to the provider (after emotion tags): this is what Mistral bills.
+    -- Characters sent to the provider (after emotion tags). Providers count differently
+    -- (e.g. Fish Audio billed per UTF-8 byte), so compare sums only within one provider.
     chars          integer     not null check (chars >= 0),
     -- Audio bytes streamed to the client.
     bytes          integer     not null check (bytes >= 0),

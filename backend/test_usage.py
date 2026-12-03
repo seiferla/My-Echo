@@ -78,6 +78,13 @@ class _UsageTestCase(unittest.TestCase):
     def speak(self, text="Hallo Welt"):
         return self.client.get("/stream/tts", params={"text": text})
 
+    def insert_usage(self, **overrides):
+        row = {
+            "user_id": USER_A, "provider": "mistral", "voice_id": None, "chars": 1, "bytes": 1,
+            "status": "ok", "http_status": None, "duration_ms": 1, "first_audio_ms": 1,
+        }
+        self.client.portal.call(lambda: db.insert_tts_usage(**{**row, **overrides}))
+
 
 class TestMetering(_UsageTestCase):
     def test_mock_request_writes_one_row(self):
@@ -169,6 +176,32 @@ class TestUsageEndpoint(_UsageTestCase):
         with patch.dict(os.environ, {"TTS_QUOTA_CHARS_PER_MONTH": "1234"}):
             self.assertEqual(self.client.get("/usage").json()["quotaChars"], 1234)
 
+    def test_usage_shows_the_default_quota_when_the_variable_is_unset(self):
+        with patch.dict(os.environ):
+            os.environ.pop("TTS_QUOTA_CHARS_PER_MONTH", None)
+            self.assertEqual(self.client.get("/usage").json()["quotaChars"], main.DEFAULT_TTS_QUOTA_CHARS)
+
+    def test_usage_counts_only_ok_rows(self):
+        self.insert_usage(chars=10, status="ok")
+        self.insert_usage(chars=100, status="provider_error", http_status=429, bytes=0)
+        self.insert_usage(chars=1000, status="aborted")
+        self.insert_usage(chars=10000, status="error", bytes=0)
+
+        body = self.client.get("/usage").json()
+
+        self.assertEqual((body["chars"], body["requests"]), (10, 1))
+        # The quota still counts every status: a failed request may have cost money.
+        self.assertEqual(self.client.portal.call(db.get_monthly_chars, USER_A), 11110)
+
+    def test_usage_with_only_failed_rows_is_zero(self):
+        self.insert_usage(chars=50, status="provider_error", http_status=500, bytes=0)
+        self.insert_usage(chars=60, status="aborted")
+
+        body = self.client.get("/usage").json()
+
+        self.assertEqual((body["chars"], body["requests"]), (0, 0))
+        self.assertEqual(self.client.portal.call(db.get_monthly_chars, USER_A), 110)
+
 
 class TestQuota(_UsageTestCase):
     def test_request_over_the_quota_is_429_and_writes_no_row(self):
@@ -201,6 +234,19 @@ class TestQuota(_UsageTestCase):
     def test_invalid_value_uses_the_default(self):
         with patch.dict(os.environ, {"TTS_QUOTA_CHARS_PER_MONTH": "viel"}):
             self.assertEqual(main._tts_quota_chars(), main.DEFAULT_TTS_QUOTA_CHARS)
+
+    def test_unset_variable_uses_the_default(self):
+        with patch.dict(os.environ):
+            os.environ.pop("TTS_QUOTA_CHARS_PER_MONTH", None)
+            self.assertEqual(main._tts_quota_chars(), main.DEFAULT_TTS_QUOTA_CHARS)
+
+    def test_unset_variable_does_not_block_long_text_by_default(self):
+        self.assertEqual(main.DEFAULT_TTS_QUOTA_CHARS, 0)  # quota is off by default
+        self.insert_usage(chars=10_000_000)  # far above any sensible quota
+        with patch.dict(os.environ):
+            os.environ.pop("TTS_QUOTA_CHARS_PER_MONTH", None)
+            for _ in range(2):
+                self.assertEqual(self.speak("x" * 5000).status_code, 200)  # no 429
 
 
 class TestMeteredUnit(unittest.IsolatedAsyncioTestCase):
@@ -369,14 +415,30 @@ class TestMeteringWithMistral(_UsageTestCase):
         self.assertEqual(rows[0]["user_id"], USER_A)
         self.assertIsNone(rows[0]["voice_id"])
 
+    def test_row_has_the_global_voice_when_the_user_has_no_cloned_voice(self):
+        with patch.object(main.mistral_tts, "VOICE", "voice-global"):
+            self.speak_through_mistral(_audio(b"abc"))
+
+        self.assertEqual(_wait_for_rows(1)[0]["voice_id"], "voice-global")
+
+    def test_cloned_voice_wins_over_the_global_voice(self):
+        self.client.portal.call(db.set_user_voice, USER_A, "voice-cloned-1", "My voice", 1)
+
+        with patch.object(main.mistral_tts, "VOICE", "voice-global"):
+            self.speak_through_mistral(_audio(b"abc"))
+
+        self.assertEqual(_wait_for_rows(1)[0]["voice_id"], "voice-cloned-1")
+
+    def test_row_voice_is_null_without_cloned_and_without_global_voice(self):
+        with patch.object(main.mistral_tts, "VOICE", ""):
+            self.speak_through_mistral(_audio(b"abc"))
+
+        self.assertIsNone(_wait_for_rows(1)[0]["voice_id"])
+
 
 class TestUsageConstraints(_UsageTestCase):
     def insert(self, **overrides):
-        row = {
-            "user_id": USER_A, "provider": "mistral", "voice_id": None, "chars": 1, "bytes": 1,
-            "status": "ok", "http_status": None, "duration_ms": 1, "first_audio_ms": 1,
-        }
-        self.client.portal.call(lambda: db.insert_tts_usage(**{**row, **overrides}))
+        self.insert_usage(**overrides)
 
     def test_valid_row_is_accepted(self):
         self.insert()
@@ -388,9 +450,14 @@ class TestUsageConstraints(_UsageTestCase):
             self.insert(status="success")
         self.assertEqual(_rows(), [])
 
-    def test_invalid_provider_is_rejected(self):
+    def test_new_provider_name_is_accepted_without_a_migration(self):
+        self.insert(provider="elevenlabs")
+
+        self.assertEqual([r["provider"] for r in _rows()], ["elevenlabs"])
+
+    def test_empty_provider_is_rejected(self):
         with self.assertRaises(asyncpg.CheckViolationError):
-            self.insert(provider="elevenlabs")
+            self.insert(provider="")
         self.assertEqual(_rows(), [])
 
 

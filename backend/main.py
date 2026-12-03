@@ -249,7 +249,8 @@ async def stream_tts(
 
     audio = mistral_tts.stream(text, voice_id)
     if user_id:
-        audio = _metered(audio, user_id, "mistral", voice_id or None, chars)
+        # Record the voice that was really used: cloned voice, else the global default voice.
+        audio = _metered(audio, user_id, "mistral", voice_id or mistral_tts.VOICE or None, chars)
     return StreamingResponse(
         audio,
         media_type="audio/mpeg",
