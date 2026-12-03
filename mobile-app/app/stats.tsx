@@ -31,8 +31,6 @@ import { Chat } from '../utils/types';
 import { loadLocalChats } from '../utils/chatSync';
 import { getTtsStats, TtsStats } from '../utils/ttsLog';
 import { getCacheStats, clearCache, CacheStats } from '../utils/ttsCache';
-import { fetchUsage, Usage } from '../utils/usage';
-import { UsageCard } from '../components/UsageCard';
 
 const screenWidth = Dimensions.get('window').width;
 const chartWidth = Math.min(screenWidth - 32, 560);
@@ -76,8 +74,6 @@ export default function StatsScreen() {
     const [ttsStats, setTtsStats] = useState<TtsStats>({});
     const [cacheStats, setCacheStats] = useState<CacheStats | null>(null);
     const [loading, setLoading] = useState(true);
-    const [usage, setUsage] = useState<Usage | null>(null);
-    const [usageLoading, setUsageLoading] = useState(true);
 
     const [mode, setMode] = useState<Mode>('range');
     const [preset, setPreset] = useState<RangePreset>('30');
@@ -96,7 +92,6 @@ export default function StatsScreen() {
             setLoading(false);
             // Show local numbers first, so a slow network does not block the page.
             syncAndLoadTtsStats().then(setTtsStats);
-            // The usage is loaded in useFocusEffect below (it also runs on the first open).
         })();
     }, []);
 
@@ -106,13 +101,6 @@ export default function StatsScreen() {
             getCacheStats()
                 .then((cs) => { if (!cancelled) setCacheStats(cs); })
                 .catch(() => { /* keep previous value */ });
-            // fetchUsage never rejects (it returns null on errors), so no .catch is needed.
-            void fetchUsage().then((u) => {
-                if (cancelled) return;
-                // Keep the last known value if a refresh fails.
-                if (u) setUsage(u);
-                setUsageLoading(false);
-            });
             return () => { cancelled = true; };
         }, [])
     );
@@ -341,7 +329,6 @@ export default function StatsScreen() {
 
                         {/* ---- TTS / API ---- */}
                         <Text style={styles.sectionTitle}>Sprachausgabe</Text>
-                        <UsageCard usage={usage} loading={usageLoading} />
                         <View style={styles.cardRow}>
                             <StatCard label="Wiedergaben" value={tts.requests} />
                             <StatCard label="Zeichen synth." value={tts.chars} />
