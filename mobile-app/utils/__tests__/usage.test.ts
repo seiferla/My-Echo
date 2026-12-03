@@ -58,6 +58,8 @@ describe('formatNumber', () => {
         [1000, '1.000'],
         [300000, '300.000'],
         [1234567, '1.234.567'],
+        [-1234, '-1.234'],
+        [-5, '-5'],
     ])('formats %i', (n, expected) => {
         expect(formatNumber(n)).toBe(expected);
     });

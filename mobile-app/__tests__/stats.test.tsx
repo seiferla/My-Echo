@@ -123,6 +123,31 @@ describe('StatsScreen usage card', () => {
         expect(screen.queryByText('Gerade nicht verfügbar.')).toBeNull();
     });
 
+    it('ignores a late refresh result after the page lost focus', async () => {
+        await renderScreen();
+        await screen.findByText('1.234');
+
+        let resolveLate: (v: unknown) => void = () => {};
+        mockFetchUsage.mockReturnValueOnce(new Promise((resolve) => { resolveLate = resolve; }));
+
+        // Second focus: keep the cleanup function that the callback returns.
+        let cleanup: unknown;
+        await act(async () => {
+            cleanup = (mockFocusCallback as unknown as () => unknown)();
+        });
+        expect(typeof cleanup).toBe('function');
+
+        // The user leaves the page, then the slow request finishes.
+        (cleanup as () => void)();
+        await act(async () => {
+            resolveLate({ month: '2026-12', chars: 9999, requests: 9, quotaChars: 300000 });
+        });
+
+        expect(mockFetchUsage).toHaveBeenCalledTimes(2);
+        expect(screen.getByText('1.234')).toBeTruthy();
+        expect(screen.queryByText('9.999')).toBeNull();
+    });
+
     it('shows the offline text when the first load fails, and the rest of the page still renders', async () => {
         mockFetchUsage.mockResolvedValue(null);
         await renderScreen();
