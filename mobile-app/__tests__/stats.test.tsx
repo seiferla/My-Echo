@@ -1,0 +1,151 @@
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import React from 'react';
+import { act, render, screen, waitFor, within } from '@testing-library/react-native';
+import StatsScreen from '../app/stats';
+
+// Note: this test lives outside app/, because expo-router turns every file in app/ into a route.
+
+// ---- Fakes ----
+
+// Icons are only decoration; the ESM build of lucide cannot be loaded by jest.
+jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
+
+jest.mock('react-native-safe-area-context', () => {
+    const { View } = require('react-native');
+    return { SafeAreaView: View };
+});
+
+// Charts are not part of this test.
+jest.mock('react-native-chart-kit', () => ({ BarChart: () => null, PieChart: () => null }));
+
+// The latest focus callback, so a test can trigger a second focus.
+let mockFocusCallback: (() => void) | null = null;
+jest.mock('expo-router', () => {
+    const { useEffect } = require('react');
+    return {
+        useRouter: () => ({ back: jest.fn(), push: jest.fn() }),
+        // Runs the callback once on mount, like a real first focus.
+        useFocusEffect: (cb: () => void) => {
+            mockFocusCallback = cb;
+            useEffect(() => cb(), [cb]);
+        },
+    };
+});
+
+const mockFetchUsage = jest.fn<() => Promise<unknown>>();
+jest.mock('../utils/usage', () => ({
+    ...jest.requireActual<object>('../utils/usage'),
+    fetchUsage: () => mockFetchUsage(),
+}));
+
+const mockLoadLocalChats = jest.fn<() => Promise<unknown[]>>();
+jest.mock('../utils/chatSync', () => ({ loadLocalChats: () => mockLoadLocalChats() }));
+
+jest.mock('../utils/ttsLog', () => ({
+    ...jest.requireActual<object>('../utils/ttsLog'),
+    getTtsStats: () => Promise.resolve({}),
+}));
+
+jest.mock('../utils/stats', () => ({
+    ...jest.requireActual<object>('../utils/stats'),
+    syncAndLoadTtsStats: () => Promise.resolve({}),
+}));
+
+jest.mock('../utils/ttsCache', () => ({
+    getCacheStats: () => Promise.resolve({ count: 0, bytes: 0 }),
+    clearCache: () => Promise.resolve(),
+}));
+
+// ---- Helpers ----
+
+const USAGE = { month: '2026-12', chars: 1234, requests: 5, quotaChars: 300000 };
+
+function oneChat() {
+    return [
+        {
+            id: 'c1',
+            title: 'Hallo',
+            timestamp: Date.now(),
+            messages: [{ id: 'm1', role: 'user', content: 'Hallo Welt', timestamp: Date.now() }],
+        },
+    ];
+}
+
+async function renderScreen() {
+    await render(<StatsScreen />);
+}
+
+describe('StatsScreen usage card', () => {
+    beforeEach(() => {
+        jest.clearAllMocks();
+        mockFocusCallback = null;
+        mockLoadLocalChats.mockResolvedValue(oneChat());
+        mockFetchUsage.mockResolvedValue(USAGE);
+    });
+
+    it('shows the card under "Sprachausgabe" with the monthly numbers', async () => {
+        await renderScreen();
+
+        expect(await screen.findByText('Diesen Monat (Dezember 2026)')).toBeTruthy();
+        expect(screen.getByText('1.234')).toBeTruthy();
+        expect(screen.getByText('Zeichen gesprochen')).toBeTruthy();
+
+        const card = screen.getByTestId('usage-card');
+        expect(within(card).getByText('1.234')).toBeTruthy();
+
+        // Order in the rendered tree: section title first, then the card.
+        const tree = JSON.stringify(screen.toJSON());
+        expect(tree.indexOf('Sprachausgabe')).toBeGreaterThan(-1);
+        expect(tree.indexOf('Sprachausgabe')).toBeLessThan(tree.indexOf('usage-card'));
+    });
+
+    it('loads /usage exactly once when the page opens', async () => {
+        await renderScreen();
+        await screen.findByText('1.234');
+        // Let all other effects (chats, tts sync) settle.
+        await waitFor(() => expect(screen.getByText('Aktivität')).toBeTruthy());
+
+        expect(mockFetchUsage).toHaveBeenCalledTimes(1);
+    });
+
+    it('loads again on a second focus and keeps the last value when the refresh fails', async () => {
+        await renderScreen();
+        await screen.findByText('1.234');
+        expect(mockFetchUsage).toHaveBeenCalledTimes(1);
+
+        mockFetchUsage.mockResolvedValue(null);
+        await act(async () => {
+            mockFocusCallback?.();
+        });
+
+        await waitFor(() => expect(mockFetchUsage).toHaveBeenCalledTimes(2));
+        expect(screen.getByText('1.234')).toBeTruthy();
+        expect(screen.queryByText('Gerade nicht verfügbar.')).toBeNull();
+    });
+
+    it('shows the offline text when the first load fails, and the rest of the page still renders', async () => {
+        mockFetchUsage.mockResolvedValue(null);
+        await renderScreen();
+
+        expect(await screen.findByText('Gerade nicht verfügbar.')).toBeTruthy();
+        expect(screen.getByText('Aktivität')).toBeTruthy();
+        expect(screen.getByText('Sprachausgabe')).toBeTruthy();
+    });
+
+    it('shows the empty state and no usage card when there are no messages', async () => {
+        mockLoadLocalChats.mockResolvedValue([]);
+        await renderScreen();
+
+        expect(await screen.findByText('Noch keine Daten')).toBeTruthy();
+        expect(screen.queryByTestId('usage-card')).toBeNull();
+    });
+
+    it('has no quota wording and no progress bar in the normal state', async () => {
+        await renderScreen();
+        await screen.findByText('1.234');
+
+        expect(screen.queryByText(/Kontingent/i)).toBeNull();
+        expect(screen.queryByText(/aufgebraucht/i)).toBeNull();
+        expect(screen.queryByRole('progressbar')).toBeNull();
+    });
+});

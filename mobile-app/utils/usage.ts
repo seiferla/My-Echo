@@ -23,14 +23,20 @@ const MONTHS = [
     'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember',
 ];
 
+/** German thousands separator: 1234567 → "1.234.567". Without Intl, which jest/Hermes may lack. */
 export function formatNumber(n: number): string {
     const sign = n < 0 ? '-' : '';
-    return sign + String(Math.abs(Math.trunc(n))).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    const digits = String(Math.abs(Math.trunc(n)));
+    const groups: string[] = [];
+    for (let end = digits.length; end > 0; end -= 3) {
+        groups.unshift(digits.slice(Math.max(0, end - 3), end));
+    }
+    return sign + groups.join('.');
 }
 
 /** "2026-12" → "Dezember 2026". Unknown formats come back unchanged. */
 export function monthLabel(month: string): string {
     const [year, mm] = month.split('-');
-    const name = MONTHS[parseInt(mm, 10) - 1];
+    const name = MONTHS[Number.parseInt(mm, 10) - 1];
     return name ? `${name} ${year}` : month;
 }

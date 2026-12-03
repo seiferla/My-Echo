@@ -106,7 +106,8 @@ export default function StatsScreen() {
             getCacheStats()
                 .then((cs) => { if (!cancelled) setCacheStats(cs); })
                 .catch(() => { /* keep previous value */ });
-            fetchUsage().then((u) => {
+            // fetchUsage never rejects (it returns null on errors), so no .catch is needed.
+            void fetchUsage().then((u) => {
                 if (cancelled) return;
                 // Keep the last known value if a refresh fails.
                 if (u) setUsage(u);

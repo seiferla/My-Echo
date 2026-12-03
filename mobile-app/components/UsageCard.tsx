@@ -8,7 +8,7 @@ interface Props {
 }
 
 /** Neutral monthly numbers from the server. On purpose no limit, no bar, no warning. */
-export function UsageCard({ usage, loading }: Props) {
+export function UsageCard({ usage, loading }: Readonly<Props>) {
     if (!usage) {
         return (
             <View style={styles.card} testID="usage-card">
