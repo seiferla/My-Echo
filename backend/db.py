@@ -181,7 +181,7 @@ async def merge_tts_stats(user_id: str, stats: dict[str, dict[str, int]]) -> Non
         )
 
 
-# --- Voice clone (G3) -----------------------------------------------------------
+# --- Voice clone -----------------------------------------------------------
 
 async def get_user_voice(user_id: str) -> dict[str, Any] | None:
     """The user's cloned voice, or None when they have not uploaded one yet."""
@@ -223,7 +223,7 @@ async def delete_user_voice(user_id: str) -> bool:
     return result == "DELETE 1"
 
 
-# --- Usage metering (G7) --------------------------------------------------------
+# --- Usage metering --------------------------------------------------------
 
 async def insert_tts_usage(
     user_id: str, provider: str, voice_id: str | None, chars: int, bytes: int, status: str,
