@@ -126,7 +126,7 @@ async def warmup():
     return await mistral_tts.warm_up()
 
 
-DEFAULT_TTS_QUOTA_CHARS = 300_000
+DEFAULT_TTS_QUOTA_CHARS = 0
 
 
 def _tts_quota_chars() -> int:
