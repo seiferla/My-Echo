@@ -39,7 +39,7 @@ class TestEveryRouteNeedsAToken(unittest.TestCase):
             ("GET", "/phrases"), ("PUT", "/phrases"),
             ("GET", "/stats/tts"), ("POST", "/stats/tts"),
             ("GET", "/stream/tts"), ("GET", "/warmup"),
-            ("GET", "/voice"), ("POST", "/voice"), ("DELETE", "/voice"),
+            ("GET", "/usage"), ("GET", "/voice"), ("POST", "/voice"), ("DELETE", "/voice"),
             ("DELETE", "/account"),
             ("GET", "/metrics"), ("GET", "/health"),
         ]:
