@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import { createAudioPlayer, AudioPlayer, setAudioModeAsync } from 'expo-audio';
 import { authHeaders } from './supabase';
 
@@ -26,6 +27,55 @@ export async function configureAudioSession(): Promise<void> {
         _audioModeConfigured = false;
         console.warn(`${TAG} Failed to configure audio session:`, e);
     }
+}
+
+// Android 15+: an app in the background may only get audio focus while a media
+// foreground service runs. setActiveForLockScreen(true) starts expo-audio's service.
+// Without it, the 2nd sentence of a long message does not start when the screen is off.
+// Privacy: the notification never shows the message text, only fixed words.
+const LOCK_SCREEN_METADATA = { title: 'myEcho spricht…', artist: 'myEcho' };
+const LOCK_SCREEN_OPTIONS = {
+    showSeekForward: false,
+    showSeekBackward: false,
+    showNextTrack: false,
+    showPreviousTrack: false,
+    isLiveStream: true, // no progress bar
+};
+// A finished clip stays active this long. The next sentence takes over before that.
+// If it comes later (slow synthesis), the service and the notification stop.
+const LOCK_SCREEN_LINGER_MS = 3_000;
+
+function setLockScreenActive(player: AudioPlayer, active: boolean): void {
+    if (Platform.OS === 'web') return;
+    try {
+        if (active) player.setActiveForLockScreen(true, LOCK_SCREEN_METADATA, LOCK_SCREEN_OPTIONS);
+        else player.setActiveForLockScreen(false);
+    } catch (e) {
+        console.warn(`${TAG} Lock screen controls failed:`, e);
+    }
+}
+
+// The last finished player. It is NOT released at once: removing the active player
+// stops the foreground service (native: unregisterPlayable). So we release it only
+// after the next player has taken over, or after LOCK_SCREEN_LINGER_MS.
+let lingeringPlayer: AudioPlayer | null = null;
+let lingerTimer: ReturnType<typeof setTimeout> | null = null;
+
+function releaseLingeringPlayer(): void {
+    if (lingerTimer) clearTimeout(lingerTimer);
+    lingerTimer = null;
+    const player = lingeringPlayer;
+    lingeringPlayer = null;
+    if (!player) return;
+    // No-op natively when another player is already active.
+    setLockScreenActive(player, false);
+    try { player.remove(); } catch {}
+}
+
+/** Deactivates the lock screen controls of a player and releases it. */
+function releaseNow(player: AudioPlayer): void {
+    setLockScreenActive(player, false);
+    try { player.remove(); } catch {}
 }
 
 export class AbortedError extends Error {
@@ -58,17 +108,13 @@ export function stopPlayback(): void {
     // 1. New session: every later ensureSession() check fails, also in running downloads.
     activeSession += 1;
 
-    // 2. Abort the active player (if playback already runs).
+    // 2. Abort the active player (if playback already runs). abort() stops and releases it.
     if (currentAbort) {
         const abort = currentAbort;
         currentAbort = null;
         abort();
     }
-    if (currentPlayer) {
-        try { currentPlayer.pause(); } catch {}
-        try { currentPlayer.remove(); } catch {}
-        currentPlayer = null;
-    }
+    releaseLingeringPlayer();
 
     // 3. Release the pre-loaded players of the next sentences.
     for (const p of preparedPlayers) {
@@ -113,6 +159,9 @@ export async function playAudio(
         const player = preloaded ?? createAudioPlayer(source);
         preparedPlayers.delete(player);
         currentPlayer = player;
+        // Activate BEFORE play(): the service must run when the focus is requested.
+        // The previous player stays active until this one has taken over.
+        setLockScreenActive(player, true);
 
         let playbackStarted = false;
         let ttfaLogged = false;
@@ -131,19 +180,18 @@ export async function playAudio(
         const timeout = setTimeout(() => {
             if (!playbackStarted) {
                 settle(() => {
-                    try { player.remove(); } catch {}
+                    releaseLingeringPlayer();
+                    releaseNow(player);
                     reject(new Error('Playback timeout'));
                 });
             }
         }, PLAY_TIMEOUT_MS);
 
-        // Called by stopPlayback(). It must stop and remove the player itself:
-        // settle() sets `currentPlayer = null`, so stopPlayback() would not
-        // find the player any more and playback would go on.
+        // Called by stopPlayback(). It stops and removes the player itself.
         const abort = () => {
             settle(() => {
                 try { player.pause(); } catch {}
-                try { player.remove(); } catch {}
+                releaseNow(player);
                 reject(new AbortedError());
             });
         };
@@ -159,6 +207,8 @@ export async function playAudio(
             // `playing` becomes true when sound really comes out: the best signal for TTFA.
             if (status.playing && !ttfaLogged) {
                 ttfaLogged = true;
+                // This player is active natively now, so the previous one can go.
+                releaseLingeringPlayer();
                 ttfaMs = Date.now() - startMs;
                 if (lastFinishAt) {
                     console.log(`${TAG} [METRIC] gap=${Date.now() - lastFinishAt}ms (previous clip end → next clip audible)`);
@@ -169,7 +219,8 @@ export async function playAudio(
             if (status.error) {
                 console.warn(`${TAG} expo-audio error:`, status.error);
                 settle(() => {
-                    try { player.remove(); } catch {}
+                    releaseLingeringPlayer();
+                    releaseNow(player);
                     reject(new Error(`expo-audio: ${status.error}`));
                 });
                 return;
@@ -179,7 +230,10 @@ export async function playAudio(
                 console.log(`${TAG} Playback finished after ${Date.now() - t0} ms`);
                 lastFinishAt = Date.now();
                 settle(() => {
-                    try { player.remove(); } catch {}
+                    releaseLingeringPlayer();
+                    // Keep this player (and the service) alive for the next sentence.
+                    lingeringPlayer = player;
+                    lingerTimer = setTimeout(releaseLingeringPlayer, LOCK_SCREEN_LINGER_MS);
                     resolve(ttfaMs);
                 });
             }

@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 
 type Module = typeof import('../audioPlayer');
@@ -13,6 +14,7 @@ class MockPlayer {
     play = jest.fn();
     pause = jest.fn();
     remove = jest.fn();
+    setActiveForLockScreen = jest.fn();
     constructor(public source: unknown) {}
     addListener(_event: string, listener: (status: Status) => void) {
         this.listener = listener;
@@ -153,6 +155,8 @@ describe('playAudio', () => {
             player.emit({ didJustFinish: true });
 
             await expect(done).resolves.toBe(150);
+            // The finished player stays a short time (lock screen hand-over), then it is released.
+            jest.advanceTimersByTime(3_000);
             expect(player.remove).toHaveBeenCalled();
         });
 
@@ -293,5 +297,181 @@ describe('prepared players (sentence streaming)', () => {
         audio.stopPlayback();
 
         expect(mockPlayers[0].remove).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('gap measure', () => {
+    const gapLogs = () =>
+        (console.log as jest.Mock).mock.calls.filter((c) => String(c[0]).includes('[METRIC] gap='));
+
+    /** Plays one clip to the end. */
+    const playClip = async () => {
+        const done = audio.playAudio('file:///a.mp3', audio.currentSession(), Date.now());
+        await flush();
+        playThrough(lastPlayer());
+        await done;
+    };
+
+    it('logs the gap between two clips', async () => {
+        await playClip();
+        jest.advanceTimersByTime(500);
+
+        await playClip();
+
+        expect(gapLogs()).toHaveLength(1);
+        expect(gapLogs()[0][0]).toContain('gap=500ms');
+    });
+
+    it('logs no gap after resetGapMeasure()', async () => {
+        await playClip();
+        audio.resetGapMeasure();
+
+        await playClip();
+
+        expect(gapLogs()).toHaveLength(0);
+    });
+});
+
+describe('lock screen controls (Android background playback)', () => {
+    const active = (p: MockPlayer) => p.setActiveForLockScreen.mock.calls.filter((c) => c[0] === true);
+    const inactive = (p: MockPlayer) => p.setActiveForLockScreen.mock.calls.filter((c) => c[0] === false);
+    const start = async (uri = 'file:///a.mp3') => {
+        const done = audio.playAudio(uri, audio.currentSession(), Date.now());
+        await flush();
+        return done;
+    };
+
+    it('activates the player before play() with fixed metadata (no message text)', async () => {
+        const done = audio.playAudio('https://backend/stream?text=Geheimer%20Satz', audio.currentSession(), Date.now());
+        await flush();
+        const player = lastPlayer();
+
+        expect(active(player)).toHaveLength(1);
+        const [, metadata, options] = active(player)[0] as [boolean, Record<string, string>, Record<string, unknown>];
+        expect(metadata).toEqual({ title: 'myEcho spricht…', artist: 'myEcho' });
+        expect(JSON.stringify(metadata)).not.toContain('Geheim');
+        expect(options).toMatchObject({ showSeekForward: false, showSeekBackward: false });
+        const activateOrder = player.setActiveForLockScreen.mock.invocationCallOrder[0];
+        expect(activateOrder).toBeLessThan(player.play.mock.invocationCallOrder[0]);
+
+        playThrough(player);
+        await done;
+    });
+
+    it('deactivates and releases on stopPlayback()', async () => {
+        const done = start();
+        const failed = expect(done).rejects.toBeInstanceOf(audio.AbortedError);
+        await flush();
+        const player = lastPlayer();
+
+        audio.stopPlayback();
+
+        await failed;
+        expect(inactive(player)).toHaveLength(1);
+        expect(player.remove).toHaveBeenCalled();
+    });
+
+    it('deactivates after the last clip when no next clip comes', async () => {
+        const done = start();
+        await flush();
+        const player = lastPlayer();
+        playThrough(player);
+        await done;
+
+        // Not yet: the service must stay alive for a possible next sentence.
+        expect(inactive(player)).toHaveLength(0);
+        expect(player.remove).not.toHaveBeenCalled();
+
+        jest.advanceTimersByTime(3_000);
+
+        expect(inactive(player)).toHaveLength(1);
+        expect(player.remove).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the service alive between two sentences: next player is active before the old one is released', async () => {
+        const first = start('file:///1.mp3');
+        await flush();
+        const p1 = lastPlayer();
+        playThrough(p1);
+        await first;
+        expect(p1.remove).not.toHaveBeenCalled(); // not released in the gap
+
+        jest.advanceTimersByTime(70); // tts.ts starts the next sentence after ~70 ms
+        const second = start('file:///2.mp3');
+        await flush();
+        const p2 = lastPlayer();
+        expect(active(p2)).toHaveLength(1);
+        expect(p1.remove).not.toHaveBeenCalled(); // still waiting until p2 really plays
+
+        p2.emit({ isLoaded: true });
+        p2.emit({ playing: true });
+        expect(p1.remove).toHaveBeenCalledTimes(1);
+        // p1 is released after p2 was activated
+        expect(p1.remove.mock.invocationCallOrder[0]).toBeGreaterThan(p2.setActiveForLockScreen.mock.invocationCallOrder[0]);
+        expect(p2.remove).not.toHaveBeenCalled();
+
+        p2.emit({ didJustFinish: true });
+        await second;
+        jest.advanceTimersByTime(3_000);
+        expect(inactive(p2)).toHaveLength(1);
+        expect(p2.remove).toHaveBeenCalledTimes(1);
+    });
+
+    it('releases everything at once on a timeout', async () => {
+        const done = audio.playAudio('https://backend/stream', audio.currentSession(), Date.now());
+        const failed = expect(done).rejects.toThrow('Playback timeout');
+        await flush();
+        const player = lastPlayer();
+
+        await jest.advanceTimersByTimeAsync(10_000);
+
+        await failed;
+        expect(inactive(player)).toHaveLength(1);
+        expect(player.remove).toHaveBeenCalled();
+    });
+
+    it('releases everything at once on a player error', async () => {
+        const done = start();
+        const failed = expect(done).rejects.toThrow('expo-audio: boom');
+        await flush();
+        const player = lastPlayer();
+
+        player.emit({ error: 'boom' });
+
+        await failed;
+        expect(inactive(player)).toHaveLength(1);
+        expect(player.remove).toHaveBeenCalled();
+    });
+
+    it('plays on when setActiveForLockScreen throws', async () => {
+        const prepared = mockPlayers[mockPlayers.push(new MockPlayer({ uri: 'file:///next.mp3' })) - 1];
+        prepared.setActiveForLockScreen.mockImplementation(() => { throw new Error('native failed'); });
+        const done = audio.playAudio('', audio.currentSession(), Date.now(), undefined, prepared as never);
+        await flush();
+
+        expect(prepared.play).toHaveBeenCalled();
+        playThrough(prepared);
+        await expect(done).resolves.toEqual(expect.any(Number));
+        jest.advanceTimersByTime(3_000);
+        expect(prepared.remove).toHaveBeenCalled();
+    });
+
+    it('does not touch the lock screen on web', async () => {
+        const original = Platform.OS;
+        jest.replaceProperty(Platform, 'OS', 'web');
+        try {
+            const done = start();
+            await flush();
+            const player = lastPlayer();
+            playThrough(player);
+            await expect(done).resolves.toEqual(expect.any(Number));
+            jest.advanceTimersByTime(3_000);
+
+            expect(player.play).toHaveBeenCalled();
+            expect(player.remove).toHaveBeenCalledTimes(1);
+            expect(player.setActiveForLockScreen).not.toHaveBeenCalled();
+        } finally {
+            jest.replaceProperty(Platform, 'OS', original);
+        }
     });
 });
