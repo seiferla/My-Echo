@@ -43,8 +43,8 @@ jobs:
       FORMAT: ${{ github.event.inputs.format || 'apk' }}
       # Backend URL of the shipped APK. Set it as a repository variable or secret
       # in the GitHub repo settings (Settings → Secrets and variables →
-      # Variables). If the DHCP address changes: update it here and rebuild the APK.
-      EXPO_PUBLIC_BACKEND_URL: ${{ vars.EXPO_PUBLIC_BACKEND_URL || 'http://192.168.178.21:4444' }}
+      # Variables). Must be an https:// address.
+      EXPO_PUBLIC_BACKEND_URL: ${{ vars.EXPO_PUBLIC_BACKEND_URL }}
       # Supabase login. Both values are public (publishable key, never the secret key).
       EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
       EXPO_PUBLIC_SUPABASE_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_KEY }}

@@ -3,8 +3,8 @@
 Status: 2026-10-28, branch `multiuser`. The diagrams are Mermaid code, GitHub renders them.
 Solid boxes exist and run. Dashed boxes are planned (goal IDs from [goals.md](goals.md)).
 
-The single-user version on `main` (Raspberry Pi, SQLite) is in
-[myecho-architecture.svg](myecho-architecture.svg). It is not repeated here.
+The old single-user version (Raspberry Pi, SQLite) is retired. Its diagram is in
+[myecho-architecture.svg](myecho-architecture.svg) for reference only.
 
 ## Components and dependencies
 
@@ -98,7 +98,6 @@ refreshes the token itself.
 | Schema | Versioned database changes | Supabase CLI, SQL files in `supabase/migrations/` | repo | done | |
 | Speech | Text to speech | Mistral Voxtral API, model `voxtral-mini-tts-3-0` | Mistral cloud | done | |
 | CI | Tests, Android builds | GitHub Actions, Postgres 17 for backend tests | GitHub | done | |
-| Monitoring | Metrics | Prometheus, Grafana (`monitoring/`) | separate stack | done, `/metrics` is still public | |
 | Hosting | VM, HTTPS, infrastructure as code | Hetzner VM, Docker Compose, Caddy, Terraform | Hetzner | planned (G4) | ADR 0002 |
 | Passkeys | Sign-in without typing | `react-native-passkeys`, Supabase passkeys | app, Supabase | planned, 2-day spike (G1) | ADR 0002 |
 | Own voice | Voice clone per user (upload + store `voice_id`) | Mistral `/v1/audio/voices`, `user_voices` table | Mistral cloud + Supabase | done (G3) | |
