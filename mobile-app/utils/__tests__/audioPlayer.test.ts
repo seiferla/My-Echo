@@ -300,6 +300,38 @@ describe('prepared players (sentence streaming)', () => {
     });
 });
 
+describe('gap measure', () => {
+    const gapLogs = () =>
+        (console.log as jest.Mock).mock.calls.filter((c) => String(c[0]).includes('[METRIC] gap='));
+
+    /** Plays one clip to the end. */
+    const playClip = async () => {
+        const done = audio.playAudio('file:///a.mp3', audio.currentSession(), Date.now());
+        await flush();
+        playThrough(lastPlayer());
+        await done;
+    };
+
+    it('logs the gap between two clips', async () => {
+        await playClip();
+        jest.advanceTimersByTime(500);
+
+        await playClip();
+
+        expect(gapLogs()).toHaveLength(1);
+        expect(gapLogs()[0][0]).toContain('gap=500ms');
+    });
+
+    it('logs no gap after resetGapMeasure()', async () => {
+        await playClip();
+        audio.resetGapMeasure();
+
+        await playClip();
+
+        expect(gapLogs()).toHaveLength(0);
+    });
+});
+
 describe('lock screen controls (Android background playback)', () => {
     const active = (p: MockPlayer) => p.setActiveForLockScreen.mock.calls.filter((c) => c[0] === true);
     const inactive = (p: MockPlayer) => p.setActiveForLockScreen.mock.calls.filter((c) => c[0] === false);

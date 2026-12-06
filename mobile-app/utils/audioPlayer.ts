@@ -108,16 +108,11 @@ export function stopPlayback(): void {
     // 1. New session: every later ensureSession() check fails, also in running downloads.
     activeSession += 1;
 
-    // 2. Abort the active player (if playback already runs).
+    // 2. Abort the active player (if playback already runs). abort() stops and releases it.
     if (currentAbort) {
         const abort = currentAbort;
         currentAbort = null;
         abort();
-    }
-    if (currentPlayer) {
-        try { currentPlayer.pause(); } catch {}
-        releaseNow(currentPlayer);
-        currentPlayer = null;
     }
     releaseLingeringPlayer();
 
@@ -192,9 +187,7 @@ export async function playAudio(
             }
         }, PLAY_TIMEOUT_MS);
 
-        // Called by stopPlayback(). It must stop and remove the player itself:
-        // settle() sets `currentPlayer = null`, so stopPlayback() would not
-        // find the player any more and playback would go on.
+        // Called by stopPlayback(). It stops and removes the player itself.
         const abort = () => {
             settle(() => {
                 try { player.pause(); } catch {}
