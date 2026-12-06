@@ -1,6 +1,6 @@
 services:
   backend:
-    # Built from the cloned repo: the GHCR image is arm64 only (Raspberry Pi) and comes from main.
+    # Built from the cloned repo on the server.
     build:
       context: ../backend
     container_name: myecho-backend

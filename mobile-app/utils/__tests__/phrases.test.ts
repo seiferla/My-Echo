@@ -145,30 +145,6 @@ describe('loadPhraseStore', () => {
         expect(await loadPhraseStore()).toEqual(result);
     });
 
-    it('migrates the old array format to the store format', async () => {
-        jest.spyOn(Date, 'now').mockReturnValue(5000);
-        phrasesFile().write(
-            JSON.stringify([
-                { id: 'a', text: 'Ja', useCount: 2, instant: true },
-                { text: 'Nein' },
-                { id: 'empty', text: '' },
-            ])
-        );
-
-        const result = await loadPhraseStore();
-
-        expect(result).toEqual({
-            phrases: [
-                { id: 'a', text: 'Ja', useCount: 2, lastUsedAt: undefined, createdAt: 5000 },
-                { id: expect.any(String), text: 'Nein', useCount: 0, lastUsedAt: undefined, createdAt: 5000 },
-            ],
-            settings: DEFAULT_SETTINGS,
-            updatedAt: 5000,
-        });
-        // The migrated store is saved in the new format.
-        expect(JSON.parse(phrasesFile().textSync())).toMatchObject({ version: 2, updatedAt: 5000 });
-    });
-
     it('drops the old per-phrase instant flag when loading a store', async () => {
         phrasesFile().write(
             JSON.stringify({

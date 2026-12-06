@@ -134,18 +134,6 @@ export async function loadPhraseStore(): Promise<PhraseStore> {
     try {
         const parsed = JSON.parse(raw);
 
-        // Version 1 stored a plain array. Migrate it once to the store format.
-        if (Array.isArray(parsed)) {
-            const migrated: PhraseStore = {
-                phrases: normalizePhrases(parsed),
-                settings: { ...DEFAULT_SETTINGS },
-                updatedAt: Date.now(),
-            };
-            await writeLocalStore(migrated);
-            console.log(`${TAG} Migrated ${migrated.phrases.length} phrases to store format`);
-            return migrated;
-        }
-
         return {
             phrases: normalizePhrases(parsed?.phrases),
             settings: normalizeSettings(parsed?.settings),

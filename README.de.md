@@ -126,7 +126,6 @@ My-Echo/
 │   ├── context/                AuthContext, CloudStatusContext, PhrasesContext
 │   └── utils/                  tts, audioPlayer, synthQueue, typingPrefetch, ttsCache, chatSync, …
 ├── deploy/                     Server-Einrichtung: Docker Compose, Caddy (HTTPS), Gatus-Alarme, Terraform
-├── monitoring/                 Prometheus + Grafana Stack
 ├── loadtest/                   Locust-Lasttest mit Mock-TTS
 ├── landing/                    Projekt-Website (GitHub Pages, /app/)
 ├── docs/
@@ -197,21 +196,15 @@ Die Android-App wird in GitHub Actions gebaut und mit einem Versions-Tag veröff
 
 ## CI/CD
 
-GitHub Actions führt die Tests für Backend und App aus, baut die Android-App bei jedem Pull Request und bei Versions-Tags, baut das Backend-Docker-Image, veröffentlicht die Website auf GitHub Pages und macht einen SonarQube-Cloud-Scan. Jede Änderung an `main` läuft über einen Pull Request.
+GitHub Actions führt die Tests für Backend und App aus, baut die Android-App bei jedem Pull Request und bei Versions-Tags, veröffentlicht die Website auf GitHub Pages und macht einen SonarQube-Cloud-Scan. Jede Änderung an `main` läuft über einen Pull Request.
 
 ---
 
 ## Monitoring
 
-Zwei Teile:
+Health-Checks und Alarme:
 
-- **Prometheus + Grafana** ([`monitoring/`](monitoring/)) zeigt Request-Rate, Latenz (p50/p95/p99) und Fehlerrate aus `/metrics`. Dashboard und Datasource werden automatisch eingerichtet.
 - **Gatus + Heartbeat** ([`deploy/`](deploy/README.md)) prüfen das öffentliche `/health`, das TLS-Zertifikat, Mistral und Supabase und schicken eine Push-Nachricht, wenn etwas ausfällt.
-
-```bash
-cp monitoring/.env.example monitoring/.env   # BACKEND_HOST und METRICS_TOKEN setzen
-docker compose -f monitoring/docker-compose.yml up -d
-```
 
 ---
 

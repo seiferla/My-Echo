@@ -94,7 +94,6 @@ app.add_middleware(
     allow_origins=[
         "http://localhost:8081",   # Expo web
         "http://localhost:19006",  # Expo web (alt)
-        "exp://*",                 # Expo Go (native)
         *EXTRA_CORS_ORIGINS,
     ],
     allow_credentials=True,

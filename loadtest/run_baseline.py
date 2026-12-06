@@ -123,7 +123,7 @@ def run_once(args, settings, users: int, run_no: int, run_dir: str) -> None:
         "DATABASE_URL": settings["DATABASE_URL"],
         "SUPABASE_URL": settings["SUPABASE_URL"],
     }
-    backend_env.pop("TTS_API_KEY", None)  # proves that the mock needs no Fish key
+    backend_env.pop("TTS_API_KEY", None)  # proves that the mock needs no Mistral key
     with open(os.path.join(run_dir, "backend.log"), "w") as backend_log, \
          open(os.path.join(run_dir, "locust.log"), "w") as locust_log:
         backend = subprocess.Popen(
