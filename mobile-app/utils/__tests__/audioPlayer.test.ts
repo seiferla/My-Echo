@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 
 type Module = typeof import('../audioPlayer');
@@ -421,5 +422,24 @@ describe('lock screen controls (Android background playback)', () => {
         await expect(done).resolves.toEqual(expect.any(Number));
         jest.advanceTimersByTime(3_000);
         expect(prepared.remove).toHaveBeenCalled();
+    });
+
+    it('does not touch the lock screen on web', async () => {
+        const original = Platform.OS;
+        jest.replaceProperty(Platform, 'OS', 'web');
+        try {
+            const done = start();
+            await flush();
+            const player = lastPlayer();
+            playThrough(player);
+            await expect(done).resolves.toEqual(expect.any(Number));
+            jest.advanceTimersByTime(3_000);
+
+            expect(player.play).toHaveBeenCalled();
+            expect(player.remove).toHaveBeenCalledTimes(1);
+            expect(player.setActiveForLockScreen).not.toHaveBeenCalled();
+        } finally {
+            jest.replaceProperty(Platform, 'OS', original);
+        }
     });
 });
