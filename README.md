@@ -132,6 +132,7 @@ My-Echo/
 ├── docs/
 │   ├── adr/                    Architecture Decision Records (incl. benchmark data)
 │   ├── architecture.md         Components and data flow
+│   ├── backend.md              Backend endpoints, configuration, local run
 │   ├── RELEASE.md              How the Android release is built
 │   └── PRIVACY.md / PRIVACY_EN.md   Privacy policy
 ├── scripts/                    Builds the privacy policy site
@@ -173,62 +174,14 @@ Tests and type check: `npm test` and `npm run typecheck`.
 
 ## Backend
 
-A FastAPI service between the app and the cloud. It checks the Supabase login token, proxies streaming TTS requests to Mistral Voxtral, counts speech usage per person, and stores chats, phrases, statistics and voice IDs in Supabase Postgres. Every query is limited with `WHERE user_id = ...`.
+A FastAPI service between the app and the cloud:
 
-### Endpoints
+- checks the Supabase login token of every request,
+- streams speech from Mistral Voxtral, with the user's cloned voice, a per-user rate limit and a monthly quota,
+- stores chats, phrases, statistics and voices in Supabase Postgres,
+- deletes an account with all its data.
 
-All endpoints except `/health` need a Supabase login token (`Authorization: Bearer ...`).
-
-| Method   | Path            | Description                                            |
-|----------|-----------------|--------------------------------------------------------|
-| `GET`    | `/stream/tts`   | Streams MP3 audio for `?text=...` via chunked HTTP. Uses the user's cloned voice. Limited per user (30/min) and per month |
-| `GET`    | `/warmup`       | No-op (Voxtral is stateless; kept for client compatibility) |
-| `GET`    | `/health`       | Public. Returns provider status, voice, and model      |
-| `GET`    | `/chats`        | Returns the chats of the user                          |
-| `PUT`    | `/chats/{id}`   | Creates or updates a chat (upsert)                     |
-| `DELETE` | `/chats/{id}`   | Deletes a chat                                         |
-| `GET`    | `/phrases`      | Returns the phrases of the user                        |
-| `PUT`    | `/phrases`      | Saves the phrases of the user                          |
-| `GET`    | `/stats/tts`    | Returns the TTS statistics per day                     |
-| `POST`   | `/stats/tts`    | Saves the TTS statistics per day                       |
-| `GET`    | `/usage`        | Characters and plays of the current month (UTC) and the monthly quota |
-| `GET`    | `/voice`        | Returns the cloned voice of the user, if any           |
-| `POST`   | `/voice`        | Clones a voice from an audio sample                    |
-| `DELETE` | `/voice`        | Deletes the cloned voice                               |
-| `DELETE` | `/account`      | Deletes the account with all its data and its voice    |
-| `GET`    | `/metrics`      | Prometheus metrics. Needs `METRICS_TOKEN`; closed if it is empty |
-
-### Configuration
-
-Copy [`backend/.env.example`](backend/.env.example) to `.env`. The most important variables:
-
-| Variable                    | Default                | Purpose                                      |
-|-----------------------------|------------------------|----------------------------------------------|
-| `DATABASE_URL`              | —                      | Postgres connection (Supabase). Required     |
-| `SUPABASE_URL`              | —                      | Supabase project, for the token check (JWKS) |
-| `SUPABASE_SERVICE_ROLE_KEY` | —                      | Only to delete accounts. Never put it into the app |
-| `TTS_API_KEY`               | —                      | Mistral API key (not needed with `TTS_PROVIDER=mock`) |
-| `TTS_PROVIDER`              | `mistral`              | `mistral`, or `mock` for silent audio in load tests |
-| `TTS_MODEL`                 | `voxtral-mini-tts-3-0` | Voxtral TTS model                            |
-| `TTS_VOICE`                 | —                      | Default voice ID. Empty = default voice of the model |
-| `MISTRAL_BASE_URL`          | `https://api.eu.mistral.ai` | Mistral API address (EU endpoint)       |
-| `RATE_LIMIT_TTS`            | `30/minute`            | Speech requests per signed-in user           |
-| `TTS_QUOTA_CHARS_PER_MONTH` | `300000`               | Characters per user and month (UTC). `0` = no limit |
-| `METRICS_TOKEN`             | —                      | Token for `/metrics`. Empty = closed         |
-| `CORS_ORIGINS`              | —                      | Extra browser origins (only for a web version) |
-
-### Run Locally
-
-Needs [uv](https://docs.astral.sh/uv/) and Docker (for the local Supabase).
-
-```bash
-npx supabase start                    # local Postgres and Auth
-cd backend
-uv sync
-uv run pytest                         # tests run against the local Postgres
-```
-
-To start the server, set `DATABASE_URL`, `SUPABASE_URL` and `TTS_API_KEY` (or `TTS_PROVIDER=mock`), then run `uv run uvicorn main:app --port 4444`.
+Endpoints, configuration and how to run it locally: [`docs/backend.md`](docs/backend.md).
 
 ---
 
@@ -243,16 +196,7 @@ The Android app is built in GitHub Actions and released with a version tag: [`do
 
 ## CI/CD
 
-GitHub Actions runs:
-
-- **Backend tests** with a coverage badge
-- **Mobile CI** (install and type check) and an **Android PR build** as a smoke test on every app change
-- **Android merge build** (draft release with an APK) and the signed **Android release** on version tags (`v*.*.*`)
-- **Backend deploy** — builds the Docker image and pushes it to GHCR on changes in `backend/`
-- **Pages** — publishes the privacy policy and the website to GitHub Pages
-- **SonarQube Cloud** scan with the combined backend and app coverage on every PR
-
-Direct pushes to `main` are blocked: every change goes through a pull request.
+GitHub Actions runs the backend and app tests, Android builds on every pull request and on version tags, the backend Docker image, the website on GitHub Pages and a SonarQube Cloud scan. Every change to `main` goes through a pull request.
 
 ---
 

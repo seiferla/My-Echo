@@ -132,6 +132,7 @@ My-Echo/
 ├── docs/
 │   ├── adr/                    Architecture Decision Records (inkl. Benchmark-Daten)
 │   ├── architecture.md         Komponenten und Datenfluss
+│   ├── backend.md              Backend-Endpunkte, Konfiguration, lokaler Start
 │   ├── RELEASE.md              Wie das Android-Release gebaut wird
 │   └── PRIVACY.md / PRIVACY_EN.md   Datenschutzerklärung
 ├── scripts/                    Baut die Datenschutz-Seite
@@ -173,62 +174,14 @@ Tests und Typprüfung: `npm test` und `npm run typecheck`.
 
 ## Backend
 
-Ein FastAPI-Dienst zwischen App und Cloud. Er prüft das Supabase-Login-Token, leitet Streaming-TTS-Anfragen an Mistral Voxtral weiter, zählt die Sprachnutzung pro Person und speichert Chats, Phrasen, Statistik und Stimmen-IDs in Supabase Postgres. Jede Abfrage ist mit `WHERE user_id = ...` eingeschränkt.
+Ein FastAPI-Dienst zwischen App und Cloud:
 
-### Endpunkte
+- prüft bei jeder Anfrage das Supabase-Login-Token,
+- streamt Sprache von Mistral Voxtral, mit der geklonten Stimme des Nutzers, einem Rate-Limit pro Nutzer und einem Monatskontingent,
+- speichert Chats, Phrasen, Statistik und Stimmen in Supabase Postgres,
+- löscht ein Konto mit allen Daten.
 
-Alle Endpunkte außer `/health` brauchen ein Supabase-Login-Token (`Authorization: Bearer ...`).
-
-| Methode  | Pfad            | Beschreibung                                           |
-|----------|-----------------|--------------------------------------------------------|
-| `GET`    | `/stream/tts`   | Streamt MP3-Audio für `?text=...` per Chunked HTTP. Nutzt die geklonte Stimme des Nutzers. Begrenzt pro Nutzer (30/min) und pro Monat |
-| `GET`    | `/warmup`       | No-op (Voxtral ist zustandslos; für Client-Kompatibilität) |
-| `GET`    | `/health`       | Öffentlich. Liefert Provider-Status, Stimme und Modell |
-| `GET`    | `/chats`        | Liefert die Chats des Nutzers                          |
-| `PUT`    | `/chats/{id}`   | Erstellt oder aktualisiert einen Chat (Upsert)         |
-| `DELETE` | `/chats/{id}`   | Löscht einen Chat                                      |
-| `GET`    | `/phrases`      | Liefert die Phrasen des Nutzers                        |
-| `PUT`    | `/phrases`      | Speichert die Phrasen des Nutzers                      |
-| `GET`    | `/stats/tts`    | Liefert die TTS-Statistik pro Tag                      |
-| `POST`   | `/stats/tts`    | Speichert die TTS-Statistik pro Tag                    |
-| `GET`    | `/usage`        | Zeichen und Wiedergaben des laufenden Monats (UTC) und das Monatskontingent |
-| `GET`    | `/voice`        | Liefert die geklonte Stimme des Nutzers, falls vorhanden |
-| `POST`   | `/voice`        | Klont eine Stimme aus einer Audioprobe                 |
-| `DELETE` | `/voice`        | Löscht die geklonte Stimme                             |
-| `DELETE` | `/account`      | Löscht das Konto mit allen Daten und der Stimme        |
-| `GET`    | `/metrics`      | Prometheus-Metriken. Braucht `METRICS_TOKEN`; geschlossen, wenn leer |
-
-### Konfiguration
-
-Kopiere [`backend/.env.example`](backend/.env.example) nach `.env`. Die wichtigsten Variablen:
-
-| Variable                    | Standard               | Zweck                                        |
-|-----------------------------|------------------------|----------------------------------------------|
-| `DATABASE_URL`              | —                      | Postgres-Verbindung (Supabase). Pflicht      |
-| `SUPABASE_URL`              | —                      | Supabase-Projekt, für die Token-Prüfung (JWKS) |
-| `SUPABASE_SERVICE_ROLE_KEY` | —                      | Nur zum Löschen von Konten. Nie in die App   |
-| `TTS_API_KEY`               | —                      | Mistral-API-Key (nicht nötig mit `TTS_PROVIDER=mock`) |
-| `TTS_PROVIDER`              | `mistral`              | `mistral`, oder `mock` für stilles Audio bei Lasttests |
-| `TTS_MODEL`                 | `voxtral-mini-tts-3-0` | Voxtral-TTS-Modell                           |
-| `TTS_VOICE`                 | —                      | Standard-Stimmen-ID. Leer = Standardstimme des Modells |
-| `MISTRAL_BASE_URL`          | `https://api.eu.mistral.ai` | Mistral-API-Adresse (EU-Endpunkt)       |
-| `RATE_LIMIT_TTS`            | `30/minute`            | Sprachanfragen pro angemeldetem Nutzer       |
-| `TTS_QUOTA_CHARS_PER_MONTH` | `300000`               | Zeichen pro Nutzer und Monat (UTC). `0` = kein Limit |
-| `METRICS_TOKEN`             | —                      | Token für `/metrics`. Leer = geschlossen     |
-| `CORS_ORIGINS`              | —                      | Zusätzliche Browser-Origins (nur für eine Web-Version) |
-
-### Lokal starten
-
-Benötigt [uv](https://docs.astral.sh/uv/) und Docker (für das lokale Supabase).
-
-```bash
-npx supabase start                    # lokales Postgres und Auth
-cd backend
-uv sync
-uv run pytest                         # Tests laufen gegen das lokale Postgres
-```
-
-Zum Starten des Servers `DATABASE_URL`, `SUPABASE_URL` und `TTS_API_KEY` setzen (oder `TTS_PROVIDER=mock`) und `uv run uvicorn main:app --port 4444` ausführen.
+Endpunkte, Konfiguration und lokaler Start (auf Englisch): [`docs/backend.md`](docs/backend.md).
 
 ---
 
@@ -243,16 +196,7 @@ Die Android-App wird in GitHub Actions gebaut und mit einem Versions-Tag veröff
 
 ## CI/CD
 
-GitHub Actions führt aus:
-
-- **Backend-Tests** mit Coverage-Badge
-- **Mobile CI** (Installation und Typprüfung) und einen **Android-PR-Build** als Smoke-Test bei jeder App-Änderung
-- **Android Merge Build** (Draft-Release mit APK) und das signierte **Android-Release** bei Versions-Tags (`v*.*.*`)
-- **Backend Deploy** — baut das Docker-Image und pusht es nach GHCR bei Änderungen in `backend/`
-- **Pages** — veröffentlicht die Datenschutzerklärung und die Website auf GitHub Pages
-- **SonarQube-Cloud**-Scan mit der gemeinsamen Coverage von Backend und App bei jedem PR
-
-Direkte Pushes auf `main` sind gesperrt: Jede Änderung läuft über einen Pull Request.
+GitHub Actions führt die Tests für Backend und App aus, baut die Android-App bei jedem Pull Request und bei Versions-Tags, baut das Backend-Docker-Image, veröffentlicht die Website auf GitHub Pages und macht einen SonarQube-Cloud-Scan. Jede Änderung an `main` läuft über einen Pull Request.
 
 ---
 
