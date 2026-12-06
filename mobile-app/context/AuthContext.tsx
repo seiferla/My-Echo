@@ -21,9 +21,9 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType>({
     session: null,
     isLoading: true,
-    signIn: async () => 'Anmeldung nicht verfügbar.',
+    signIn: () => Promise.resolve('Anmeldung nicht verfügbar.'),
     signOut: async () => {},
-    deleteAccount: async () => 'Konto-Löschung nicht verfügbar.',
+    deleteAccount: () => Promise.resolve('Konto-Löschung nicht verfügbar.'),
 });
 
 function toMessage(error: AuthError): string {

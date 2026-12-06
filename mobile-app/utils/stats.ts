@@ -113,7 +113,7 @@ export function messagesPerWeek(msgs: FlatMessage[]): TimeBucket[] {
         if (counts[k] === undefined) order.push(k);
         counts[k] = (counts[k] ?? 0) + 1;
     }
-    order.sort();
+    order.sort((a, b) => a.localeCompare(b));
     return order.map((k) => ({ key: k, label: `KW${k.split('W')[1]}`, count: counts[k] }));
 }
 
@@ -296,7 +296,7 @@ export function ttsAudioPerMonth(stats: TtsStats): MonthAudio[] {
         byMonth[month] = (byMonth[month] ?? 0) + (bucket?.durationMs ?? 0);
     }
     return Object.keys(byMonth)
-        .sort()
+        .sort((a, b) => a.localeCompare(b))
         .map((key) => {
             const [y, m] = key.split('-');
             return {

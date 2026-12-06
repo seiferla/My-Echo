@@ -84,7 +84,7 @@ export default function StatsScreen() {
     const [day, setDay] = useState<number>(startOfDay(Date.now()));
 
     useEffect(() => {
-        (async () => {
+        void (async () => {
             const [c, t, cs] = await Promise.all([
                 loadLocalChats(),
                 getTtsStats(),
@@ -95,7 +95,7 @@ export default function StatsScreen() {
             setCacheStats(cs);
             setLoading(false);
             // Show local numbers first, so a slow network does not block the page.
-            syncAndLoadTtsStats().then(setTtsStats);
+            void syncAndLoadTtsStats().then(setTtsStats);
             // The usage is loaded in useFocusEffect below (it also runs on the first open).
         })();
     }, []);
@@ -117,7 +117,7 @@ export default function StatsScreen() {
         }, [])
     );
 
-    async function handleClearCache() {
+    function handleClearCache() {
         Alert.alert(
             'Cache leeren',
             'Alle zwischengespeicherten Audio-Dateien werden gelöscht. Beim nächsten Abspielen wird das Audio neu geladen.',
@@ -147,7 +147,7 @@ export default function StatsScreen() {
             const earliest = allMsgs.length ? allMsgs[0].ts : now;
             return { from: startOfDay(earliest), to: now };
         }
-        const days = parseInt(preset, 10);
+        const days = Number.parseInt(preset, 10);
         return { from: startOfDay(now) - (days - 1) * DAY_MS, to: now };
     }, [mode, preset, day, allMsgs]);
 

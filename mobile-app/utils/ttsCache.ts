@@ -124,7 +124,7 @@ async function ensureInit(): Promise<void> {
     switchAccountIfNeeded();
     if (_index !== null) return;
     if (_initPromise) return _initPromise;
-    _initPromise = (async () => {
+    _initPromise = Promise.resolve().then(() => {
         if (isWeb) {
             _index = emptyIndex();
             return;
@@ -147,7 +147,7 @@ async function ensureInit(): Promise<void> {
             `${TAG} Initialized — ${Object.keys(_index!.entries).length} entries, ` +
             `${(_index!.totalSize / 1024 / 1024).toFixed(1)} MB`
         );
-    })();
+    });
     return _initPromise;
 }
 
@@ -159,7 +159,7 @@ function schedulePersist(): void {
     _persistTimer = setTimeout(() => {
         if (!_index) return;
         try {
-            indexFileRef().write(JSON.stringify(_index));
+            void indexFileRef().write(JSON.stringify(_index));
         } catch (e) {
             console.warn(`${TAG} Index persist failed:`, e);
         }
@@ -173,7 +173,7 @@ function persistNow(): void {
         _persistTimer = null;
     }
     if (!_index) return;
-    indexFileRef().write(JSON.stringify(_index));
+    void indexFileRef().write(JSON.stringify(_index));
 }
 
 // --- LRU Eviction ---
@@ -307,7 +307,7 @@ export async function getCacheStats(): Promise<CacheStats> {
     const total = idx.hits + idx.misses;
     return {
         entries: Object.keys(idx.entries).length,
-        totalSizeMB: parseFloat((idx.totalSize / 1024 / 1024).toFixed(2)),
+        totalSizeMB: Number.parseFloat((idx.totalSize / 1024 / 1024).toFixed(2)),
         hits: idx.hits,
         misses: idx.misses,
         hitRatePct: total > 0 ? Math.round((idx.hits / total) * 100) : 0,

@@ -60,14 +60,14 @@ export function PhrasesProvider({ children }: { children: React.ReactNode }) {
 
     useEffect(() => {
         let alive = true;
-        loadPhraseStore().then((store) => {
+        void loadPhraseStore().then((store) => {
             if (!alive) return;
             setPhrases(store.phrases);
             setSettings(store.settings);
             setReady(true);
 
             // Show local phrases at once (also offline), then sync in the background.
-            syncPhraseStore(store).then((synced) => {
+            void syncPhraseStore(store).then((synced) => {
                 if (!alive || !synced) return;
                 setPhrases(synced.phrases);
                 setSettings(synced.settings);
@@ -99,7 +99,7 @@ export function PhrasesProvider({ children }: { children: React.ReactNode }) {
     const commit = (nextPhrases: Phrase[], nextSettings: PhraseSettings = settings) => {
         setPhrases(nextPhrases);
         setSettings(nextSettings);
-        savePhraseStore({ phrases: nextPhrases, settings: nextSettings });
+        void savePhraseStore({ phrases: nextPhrases, settings: nextSettings });
     };
 
     const addPhrase = (text: string) => {

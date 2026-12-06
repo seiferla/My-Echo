@@ -30,8 +30,11 @@ class TestMessageTexts(unittest.TestCase):
         self.assertAlmostEqual(long, 0.15, delta=0.05)
 
     def test_same_seed_gives_the_same_texts(self):
-        self.assertEqual(self.texts(seed=7, n=50), self.texts(seed=7, n=50))
-        self.assertNotEqual(self.texts(seed=7, n=50), self.texts(seed=8, n=50))
+        first = self.texts(seed=7, n=50)
+        second = self.texts(seed=7, n=50)
+        other = self.texts(seed=8, n=50)
+        self.assertEqual(first, second)
+        self.assertNotEqual(first, other)
 
 
 class TestSummary(unittest.TestCase):

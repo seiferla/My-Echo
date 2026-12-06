@@ -89,9 +89,9 @@ export function ChatArea({ chat, onUpdateChat }: ChatAreaProps) {
     useEffect(() => {
         if (!isComposing) return;
 
-        warmBackend();
+        void warmBackend();
         const interval = setInterval(() => {
-            warmBackend();
+            void warmBackend();
         }, WARMUP_INTERVAL_MS);
 
         return () => clearInterval(interval);

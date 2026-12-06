@@ -3,7 +3,7 @@
 # unattended security updates. Safe to run again.
 set -euo pipefail
 
-if [ "$(id -u)" -ne 0 ]; then
+if [[ "$(id -u)" -ne 0 ]]; then
   echo "Run as root: sudo bash setup.sh" >&2
   exit 1
 fi
@@ -19,7 +19,7 @@ fi
 systemctl enable --now docker
 
 # Let the login user run docker without sudo (takes effect after a new SSH login).
-if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != "root" ]; then
+if [[ -n "${SUDO_USER:-}" ]] && [[ "$SUDO_USER" != "root" ]]; then
   usermod -aG docker "$SUDO_USER"
 fi
 

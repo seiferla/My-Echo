@@ -31,7 +31,7 @@ export async function warmBackend(): Promise<void> {
 
 export function stopSpeaking(): void {
     stopPlayback();
-    Speech.stop();
+    void Speech.stop();
 }
 
 function streamUrl(text: string): string {

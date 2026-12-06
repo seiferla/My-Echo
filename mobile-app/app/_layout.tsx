@@ -51,7 +51,7 @@ function UserScope({ children }: { children: React.ReactNode }) {
 export default function Layout() {
   useEffect(() => {
     // Set up the audio session once, so playback goes on when the screen is locked.
-    configureAudioSession();
+    void configureAudioSession();
   }, []);
 
   return (

@@ -36,7 +36,7 @@ export async function writeChats(json: string): Promise<void> {
     if (isWeb) return storage.setItem(scoped(WEB_KEY_BASE), json);
 
     try {
-        chatsFileRef().write(json);
+        void chatsFileRef().write(json);
     } catch (e) {
         console.error(`${TAG} write failed:`, e);
         throw e;

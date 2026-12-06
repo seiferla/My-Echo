@@ -39,12 +39,12 @@ export default function VoiceScreen() {
     }, []);
 
     useEffect(() => {
-        load();
+        void load();
     }, [load]);
 
     useFocusEffect(
         useCallback(() => {
-            load();
+            void load();
         }, [load])
     );
 

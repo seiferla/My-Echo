@@ -17,7 +17,7 @@ export function useChats() {
 
     useEffect(() => {
         let alive = true;
-        loadChatsForStart().then(({ chats: loaded, later }) => {
+        void loadChatsForStart().then(({ chats: loaded, later }) => {
             if (!alive) return;
             // A new day starts with a new chat.
             const today = new Date().setHours(0, 0, 0, 0);
@@ -27,7 +27,7 @@ export function useChats() {
                 const updated = [newChat, ...loaded];
                 setChats(updated);
                 setCurrentChatId(newChat.id);
-                pushChat(newChat);
+                void pushChat(newChat);
             } else if (loaded.length > 0) {
                 setChats(loaded);
                 setCurrentChatId(loaded[0].id);
@@ -35,11 +35,11 @@ export function useChats() {
                 // No chats at all: create an empty welcome chat.
                 const fresh = createEmptyChat('1');
                 setChats([fresh]);
-                pushChat(fresh);
+                void pushChat(fresh);
             }
 
             // Slow backend: merge its result later without losing changes made meanwhile.
-            later?.then((merged) => {
+            void later?.then((merged) => {
                 if (!alive || !merged) return;
                 setChats((prev) => mergeChats(prev, merged));
             });
@@ -51,15 +51,15 @@ export function useChats() {
 
     useEffect(() => {
         if (chats.length === 0) return;
-        persistLocal(chats);
+        void persistLocal(chats);
         // Push only the current chat, not all of them.
         const current = chats.find((c) => c.id === currentChatId);
-        if (current) pushChat(current);
+        if (current) void pushChat(current);
         // The chat left by deleting the last chat is not the current one yet, so push it here once.
         const fresh = chats.find((c) => c.id === freshFromDeleteId.current);
         if (fresh) {
             freshFromDeleteId.current = null;
-            pushChat(fresh);
+            void pushChat(fresh);
         }
     }, [chats]);
 
@@ -88,7 +88,7 @@ export function useChats() {
     };
 
     const deleteChat = (id: string) => {
-        deleteChatRemote(id);
+        void deleteChatRemote(id);
         const fresh = createEmptyChat();
         freshFromDeleteId.current = fresh.id;
         setChats(prevChats => {

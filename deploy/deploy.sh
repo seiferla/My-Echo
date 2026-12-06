@@ -23,27 +23,27 @@ fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 env_get() { grep -E "^$1=" .env | tail -n 1 | cut -d= -f2- || true; }
 
 step "Check .env"
-[ -f .env ] || fail ".env is missing. Run: cp .env.example .env && nano .env"
+[[ -f .env ]] || fail ".env is missing. Run: cp .env.example .env && nano .env"
 chmod 600 .env
 for key in DOMAIN SUPABASE_URL DATABASE_URL SUPABASE_SERVICE_ROLE_KEY METRICS_TOKEN; do
   value=$(env_get "$key")
-  [ -n "$value" ] || fail "$key is empty in .env"
+  [[ -n "$value" ]] || fail "$key is empty in .env"
   case "$value" in *"<"*|*">"*|*"["*"]"*|*example.com*) fail "$key still has a placeholder" ;; esac
 done
 provider=$(env_get TTS_PROVIDER)
-if [ "${provider:-mistral}" = "mistral" ] && [ -z "$(env_get TTS_API_KEY)" ]; then
+if [[ "${provider:-mistral}" = "mistral" ]] && [[ -z "$(env_get TTS_API_KEY)" ]]; then
   fail "TTS_API_KEY is empty (or set TTS_PROVIDER=mock for a test without costs)"
 fi
 DOMAIN=$(env_get DOMAIN)
 [[ -n "$(env_get NTFY_TOPIC)" ]] || echo "WARNING: NTFY_TOPIC is empty, Gatus sends no alerts"
 echo "ok"
 
-if [ "$PULL" -eq 1 ]; then
+if [[ "$PULL" -eq 1 ]]; then
   step "Update code (git pull)"
   git -C .. pull --ff-only
 fi
 
-if [ "$MIGRATE" -eq 1 ]; then
+if [[ "$MIGRATE" -eq 1 ]]; then
   step "Apply database migrations (supabase/migrations)"
   # Supabase CLI in a throwaway container; it records applied files, so this is safe to repeat.
   # The repo folder is mounted read-only and copied, so the CLI cannot write into the repo.
@@ -59,10 +59,10 @@ docker compose up -d --build --remove-orphans
 step "Wait for backend to be healthy"
 for _ in $(seq 1 30); do
   status=$(docker inspect -f '{{.State.Health.Status}}' myecho-backend 2>/dev/null || echo missing)
-  [ "$status" = "healthy" ] && break
+  [[ "$status" = "healthy" ]] && break
   sleep 3
 done
-if [ "$status" != "healthy" ]; then
+if [[ "$status" != "healthy" ]]; then
   docker compose logs backend --tail 30
   fail "backend is $status"
 fi
@@ -71,20 +71,20 @@ echo "healthy"
 step "Smoke test https://$DOMAIN (Caddy may need ~30 s for the first certificate)"
 code() { curl -s -o /dev/null -w '%{http_code}' --max-time 10 "https://$DOMAIN$1" || echo 000; }
 for _ in $(seq 1 12); do
-  [ "$(code /health)" = "200" ] && break
+  [[ "$(code /health)" = "200" ]] && break
   sleep 5
 done
 check() { # path, expected code
   got=$(code "$1")
-  if [ "$got" = "$2" ]; then echo "ok   $1 -> $got"; else echo "FAIL $1 -> $got (expected $2)"; FAILED=1; fi
+  if [[ "$got" = "$2" ]]; then echo "ok   $1 -> $got"; else echo "FAIL $1 -> $got (expected $2)"; FAILED=1; fi
 }
 FAILED=0
 check /health 200
 check /chats 401   # no token -> must be rejected (G1)
 check /voice 401
-[ "$(code /docs)" = "200" ] && { echo "FAIL /docs is public"; FAILED=1; } || echo "ok   /docs is not public"
+[[ "$(code /docs)" = "200" ]] && { echo "FAIL /docs is public"; FAILED=1; } || echo "ok   /docs is not public"
 
 echo
 echo "Deploy took $(( $(date +%s) - START )) s"
-[ "$FAILED" -eq 0 ] || fail "smoke test failed, see above (docker compose logs caddy)"
+[[ "$FAILED" -eq 0 ]] || fail "smoke test failed, see above (docker compose logs caddy)"
 echo "Done: https://$DOMAIN"
