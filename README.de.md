@@ -192,6 +192,7 @@ Das Backend läuft auf einem kleinen Server (VM) mit Docker Compose und Caddy f�
 Einrichtung, Update-Schritte und Fehlersuche: [`deploy/README.md`](deploy/README.md).
 
 Die Android-App wird in GitHub Actions gebaut und mit einem Versions-Tag veröffentlicht: [`docs/RELEASE.md`](docs/RELEASE.md).
+
 ---
 
 ## CI/CD
