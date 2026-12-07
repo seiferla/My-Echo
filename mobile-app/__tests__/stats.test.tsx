@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import React from 'react';
-import { act, render, screen, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import StatsScreen from '../app/stats';
 
 // Note: this test lives outside app/, because expo-router turns every file in app/ into a route.
@@ -172,5 +172,69 @@ describe('StatsScreen usage card', () => {
         expect(screen.queryByText(/Kontingent/i)).toBeNull();
         expect(screen.queryByText(/aufgebraucht/i)).toBeNull();
         expect(screen.queryByRole('progressbar')).toBeNull();
+    });
+});
+
+describe('StatsScreen time range (rangeFor)', () => {
+    const DAY = 24 * 60 * 60 * 1000;
+
+    function chatWithAges(daysAgo: number[]) {
+        return [
+            {
+                id: 'c1',
+                title: 'Hallo',
+                timestamp: Date.now(),
+                messages: daysAgo.map((d, i) => ({
+                    id: `m${i}`,
+                    role: 'user',
+                    content: `Hallo Welt ${i}`,
+                    timestamp: Date.now() - d * DAY,
+                })),
+            },
+        ];
+    }
+
+    // Value of the "Nachrichten" card.
+    function messageCount(): string {
+        const card = screen.getByText('Nachrichten').parent!;
+        const text = within(card).getAllByText(/^\d+$/)[0];
+        return String(text.props.children);
+    }
+
+    beforeEach(() => {
+        jest.clearAllMocks();
+        mockFocusCallback = null;
+        mockFetchUsage.mockResolvedValue(USAGE);
+    });
+
+    it('"Alles" reaches back to the oldest message, the default 30 days does not', async () => {
+        // Oldest first: 60 days ago, 3 days ago, today.
+        mockLoadLocalChats.mockResolvedValue(chatWithAges([60, 3, 0]));
+        await renderScreen();
+        await screen.findByText('Aktivität');
+        expect(messageCount()).toBe('2');
+
+        await fireEvent.press(screen.getByText('Alles'));
+        expect(messageCount()).toBe('3');
+    });
+
+    it('"Alles" works with no messages at all (shows the empty state)', async () => {
+        mockLoadLocalChats.mockResolvedValue([]);
+        await renderScreen();
+        await screen.findByText('Noch keine Daten');
+
+        await fireEvent.press(screen.getByText('Alles'));
+        expect(screen.getByText('Noch keine Daten')).toBeTruthy();
+    });
+
+    it('day mode counts only the selected day', async () => {
+        // Two messages today, one yesterday.
+        mockLoadLocalChats.mockResolvedValue(chatWithAges([0, 0, 1]));
+        await renderScreen();
+        await screen.findByText('Aktivität');
+        expect(messageCount()).toBe('3');
+
+        await fireEvent.press(screen.getByText('Tag'));
+        expect(messageCount()).toBe('2');
     });
 });
