@@ -552,7 +552,15 @@
 </footer>
 
 <script>
-  function bucket3(v, a, b) { if (v < a) return 0; if (v < b) return 1; return 2; }
+  function bucket3(v, a, b) {
+    if (v < a) {
+      return 0;
+    }
+    if (v < b) {
+      return 1;
+    }
+    return 2;
+  }
   (function () {
     var root = document.documentElement;
     document.body.classList.remove('no-js');
