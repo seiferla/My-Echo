@@ -17,7 +17,8 @@ export function useChats() {
 
     useEffect(() => {
         let alive = true;
-        void loadChatsForStart().then(({ chats: loaded, later }) => {
+        void (async () => {
+            const { chats: loaded, later } = await loadChatsForStart();
             if (!alive) return;
             // A new day starts with a new chat.
             const today = new Date().setHours(0, 0, 0, 0);
@@ -39,11 +40,10 @@ export function useChats() {
             }
 
             // Slow backend: merge its result later without losing changes made meanwhile.
-            void later?.then((merged) => {
-                if (!alive || !merged) return;
-                setChats((prev) => mergeChats(prev, merged));
-            });
-        });
+            const merged = await later;
+            if (!alive || !merged) return;
+            setChats((prev) => mergeChats(prev, merged));
+        })();
         return () => {
             alive = false;
         };
