@@ -222,6 +222,11 @@ async function speakSentences(
     const prepareNext = (i: number) => {
         if (i < sentences.length) nextPlayer = prepareSentencePlayer(sentences[i], voice, model, session);
     };
+    const takeNext = () => {
+        const p = nextPlayer;
+        nextPlayer = null;
+        return p;
+    };
 
     let first: SpeakResult | null = null;
     for (let i = 0; i < sentences.length; i++) {
@@ -239,8 +244,7 @@ async function speakSentences(
                 );
                 startRest();
             } else {
-                const player = nextPlayer ? await nextPlayer : null;
-                nextPlayer = null;
+                const player = await takeNext();
                 ensureActive();
                 prepareNext(i + 1);
 
