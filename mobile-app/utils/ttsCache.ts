@@ -43,11 +43,13 @@ let _indexFile: File | null = null;
 let _ownerName: string | null = null;
 
 function cacheDirRef(): Directory {
-    return (_cacheDir ??= new Directory(Paths.document, scoped('tts-cache')));
+    _cacheDir ??= new Directory(Paths.document, scoped('tts-cache'));
+    return _cacheDir;
 }
 
 function indexFileRef(): File {
-    return (_indexFile ??= new File(cacheDirRef(), 'index.json'));
+    _indexFile ??= new File(cacheDirRef(), 'index.json');
+    return _indexFile;
 }
 
 const emptyIndex = (): CacheIndex => ({
