@@ -273,6 +273,11 @@
   .reduce .hint i, .reduce .intro, .reduce .device-in, .reduce .aurora, .reduce .sweep, .reduce .in .eq i, .reduce .in .switch .sw, .reduce .in .switch .sw::after, .reduce .in .dot::after { animation: none; }
   .reduce .tile, .reduce .btn, .reduce .mini { transition: none; }
   .reduce { scroll-behavior: auto; }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    .hint i, .cue i, .intro, .device-in, .aurora, .sweep, .in .eq i, .in .switch .sw, .in .switch .sw::after, .in .dot::after { animation: none; }
+    .tile, .btn, .mini { transition: none; }
+  }
 </style>
 </head>
 <body class="no-js">
@@ -284,7 +289,7 @@
       <a class="hide-s" href="#voice"><span lang="en">Your voice</span><span lang="de">Deine Stimme</span></a>
       <a class="hide-s" href="#why"><span lang="en">Compare</span><span lang="de">Vergleich</span></a>
       <a class="hide-s" href="#features"><span lang="en">Features</span><span lang="de">Funktionen</span></a>
-      <button class="lang" id="lang" type="button" aria-label="Switch language">DE / EN</button>
+      <button class="lang" id="lang" type="button" aria-label="DE / EN, switch language">DE / EN</button>
       <a class="pill" href="https://github.com/seiferla/My-Echo">GitHub</a>
     </div>
   </div>
@@ -547,6 +552,15 @@
 </footer>
 
 <script>
+  function bucket3(v, a, b) {
+    if (v < a) {
+      return 0;
+    }
+    if (v < b) {
+      return 1;
+    }
+    return 2;
+  }
   (function () {
     var root = document.documentElement;
     document.body.classList.remove('no-js');
@@ -609,7 +623,7 @@
               if (/^\s+$/.test(t)) { frag.appendChild(document.createTextNode(t)); return; }
               var s = document.createElement('span'); s.className = gold ? 'w gold' : 'w'; s.textContent = t; frag.appendChild(s); words.push(s);
             });
-            node.replaceChild(frag, c);
+            c.replaceWith(frag);
           } else if (c.nodeType === 1) {
             var g = gold || c.classList.contains('gold');
             if (g) c.classList.remove('gold');   // the gradient moves onto each word
@@ -665,7 +679,7 @@
       var ranges = [[0.04, 0.12, 0.66, 0.74], [0.72, 0.78, 0.84, 0.88], [0.86, 0.92, 2, 3]];
       caps.forEach(function (c, i) { var r = ranges[i]; fade(c, p < 0.3 ? 0 : seg(q, r[0], r[1], r[2], r[3]), 26); });
       chips.forEach(function (c, i) { fade(c, clamp((q - 0.86 - i * 0.03) / 0.08), 16); });
-      setPager(pagerHero, q < 0.72 ? 0 : (q < 0.86 ? 1 : 2), p > 0.3, p >= 0.97);
+      setPager(pagerHero, bucket3(q, 0.72, 0.86), p > 0.3, p >= 0.97);
     }
 
     // ---- personal voice scene
@@ -701,7 +715,7 @@
         else o = seg(p, 0.64, 0.76, 2, 3);
         fade(phases[j], o, 22);
       }
-      setPager(pagerVoice, p < 0.33 ? 0 : (p < 0.66 ? 1 : 2), p > 0.01, p >= 0.97);
+      setPager(pagerVoice, bucket3(p, 0.33, 0.66), p > 0.01, p >= 0.97);
     }
 
     // ---- recording-time bars
@@ -709,7 +723,7 @@
     var counters = Array.prototype.slice.call(rows.querySelectorAll('[data-to]'));
     function barsFrame(p) {
       rows.style.setProperty('--p', p.toFixed(3));
-      counters.forEach(function (c) { c.textContent = Math.round(Number.parseFloat(c.getAttribute('data-to')) * p); });
+      counters.forEach(function (c) { c.textContent = Math.round(Number.parseFloat(c.dataset.to) * p); });
     }
 
     // ---- one scroll loop drives everything that is scrubbed
@@ -750,7 +764,7 @@
       });
       enters.forEach(function (el) {
         var r = el.getBoundingClientRect();
-        var d = Number.parseFloat(el.getAttribute('data-d') || '0');
+        var d = Number.parseFloat(el.dataset.d || '0');
         el.style.setProperty('--p', easeOut(clamp((vh * 0.98 - r.top) / (vh * 0.6) - d)).toFixed(3));
       });
       var rr = rows.getBoundingClientRect();
