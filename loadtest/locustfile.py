@@ -41,7 +41,12 @@ WORDS = (  # noqa: SIM905 (one string is easier to read and edit)
 def make_text(rng: random.Random) -> str:
     """50 % short (up to 20 chars), 35 % medium (up to 80), 15 % long (up to 200), as in goals.md."""
     pick = rng.random()
-    limit = 20 if pick < 0.50 else 80 if pick < 0.85 else 200
+    if pick < 0.50:
+        limit = 20
+    elif pick < 0.85:
+        limit = 80
+    else:
+        limit = 200
     target = rng.randint(2 if limit == 20 else limit // 2, limit)
     words: list[str] = []
     while True:

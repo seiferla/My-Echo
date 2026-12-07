@@ -20,7 +20,7 @@ done
 step() { printf '\n==> %s\n' "$*"; }
 fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 # Read one value from .env without sourcing it (values may contain & ? $ and so on).
-env_get() { grep -E "^$1=" .env | tail -n 1 | cut -d= -f2- || true; }
+env_get() { local key=$1; grep -E "^${key}=" .env | tail -n 1 | cut -d= -f2- || true; }
 
 step "Check .env"
 [[ -f .env ]] || fail ".env is missing. Run: cp .env.example .env && nano .env"
@@ -69,14 +69,15 @@ fi
 echo "healthy"
 
 step "Smoke test https://$DOMAIN (Caddy may need ~30 s for the first certificate)"
-code() { curl -s -o /dev/null -w '%{http_code}' --max-time 10 "https://$DOMAIN$1" || echo 000; }
+code() { local path=$1; curl -s -o /dev/null -w '%{http_code}' --max-time 10 "https://$DOMAIN${path}" || echo 000; }
 for _ in $(seq 1 12); do
   [[ "$(code /health)" = "200" ]] && break
   sleep 5
 done
 check() { # path, expected code
-  got=$(code "$1")
-  if [[ "$got" = "$2" ]]; then echo "ok   $1 -> $got"; else echo "FAIL $1 -> $got (expected $2)"; FAILED=1; fi
+  local path=$1 expected=$2 got
+  got=$(code "$path")
+  if [[ "$got" = "$expected" ]]; then echo "ok   $path -> $got"; else echo "FAIL $path -> $got (expected $expected)"; FAILED=1; fi
 }
 FAILED=0
 check /health 200
