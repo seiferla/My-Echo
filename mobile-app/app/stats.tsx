@@ -70,6 +70,20 @@ function thinLabels(labels: string[], max = 8): string[] {
     return labels.map((l, i) => (i % step === 0 ? l : ''));
 }
 
+/** Computes the time range for the selected mode and preset. */
+function rangeFor(mode: Mode, preset: RangePreset, day: number, allMsgs: FlatMessage[]): { from: number; to: number } {
+    const now = Date.now();
+    if (mode === 'day') {
+        return { from: day, to: day + DAY_MS - 1 };
+    }
+    if (preset === 'all') {
+        const earliest = allMsgs.length ? allMsgs[0].ts : now;
+        return { from: startOfDay(earliest), to: now };
+    }
+    const days = Number.parseInt(preset, 10);
+    return { from: startOfDay(now) - (days - 1) * DAY_MS, to: now };
+}
+
 export default function StatsScreen() {
     const router = useRouter();
     const [chats, setChats] = useState<Chat[]>([]);
@@ -138,18 +152,7 @@ export default function StatsScreen() {
 
     const allMsgs: FlatMessage[] = useMemo(() => flattenMessages(chats), [chats]);
 
-    const { from, to } = useMemo(() => {
-        const now = Date.now();
-        if (mode === 'day') {
-            return { from: day, to: day + DAY_MS - 1 };
-        }
-        if (preset === 'all') {
-            const earliest = allMsgs.length ? allMsgs[0].ts : now;
-            return { from: startOfDay(earliest), to: now };
-        }
-        const days = Number.parseInt(preset, 10);
-        return { from: startOfDay(now) - (days - 1) * DAY_MS, to: now };
-    }, [mode, preset, day, allMsgs]);
+    const { from, to } = useMemo(() => rangeFor(mode, preset, day, allMsgs), [mode, preset, day, allMsgs]);
 
     const msgs = useMemo(() => filterByRange(allMsgs, from, to), [allMsgs, from, to]);
     const totals = useMemo(() => computeTotals(msgs), [msgs]);
@@ -232,16 +235,8 @@ export default function StatsScreen() {
             </View>
 
             <ScrollView contentContainerStyle={styles.scroll}>
-                {loading ? (
-                    <Text style={styles.muted}>Lade Daten…</Text>
-                ) : allMsgs.length === 0 ? (
-                    <View style={styles.empty}>
-                        <BarChart3 size={56} color="#cbd5e1" />
-                        <Text style={styles.emptyTitle}>Noch keine Daten</Text>
-                        <Text style={styles.emptySubtitle}>
-                            Sobald du Nachrichten verfasst, erscheinen hier deine Statistiken.
-                        </Text>
-                    </View>
+                {loading || allMsgs.length === 0 ? (
+                    <StatsPlaceholder loading={loading} />
                 ) : (
                     <>
                         {/* ---- Activity ---- */}
@@ -407,7 +402,22 @@ export default function StatsScreen() {
     );
 }
 
-function StatCard({ label, value }: { label: string; value: number | string }) {
+function StatsPlaceholder({ loading }: Readonly<{ loading: boolean }>) {
+    if (loading) {
+        return <Text style={styles.muted}>Lade Daten…</Text>;
+    }
+    return (
+        <View style={styles.empty}>
+            <BarChart3 size={56} color="#cbd5e1" />
+            <Text style={styles.emptyTitle}>Noch keine Daten</Text>
+            <Text style={styles.emptySubtitle}>
+                Sobald du Nachrichten verfasst, erscheinen hier deine Statistiken.
+            </Text>
+        </View>
+    );
+}
+
+function StatCard({ label, value }: Readonly<{ label: string; value: number | string }>) {
     return (
         <View style={styles.card}>
             <Text style={styles.cardValue}>{value}</Text>
@@ -416,7 +426,7 @@ function StatCard({ label, value }: { label: string; value: number | string }) {
     );
 }
 
-function ChartCard({ title, children }: { title: string; children: React.ReactNode }) {
+function ChartCard({ title, children }: Readonly<{ title: string; children: React.ReactNode }>) {
     return (
         <View style={styles.chartCard}>
             <Text style={styles.chartTitle}>{title}</Text>
@@ -425,7 +435,7 @@ function ChartCard({ title, children }: { title: string; children: React.ReactNo
     );
 }
 
-function RankList({ title, items, empty }: { title: string; items: { text: string; count: number }[]; empty: string }) {
+function RankList({ title, items, empty }: Readonly<{ title: string; items: { text: string; count: number }[]; empty: string }>) {
     return (
         <View style={styles.chartCard}>
             <Text style={styles.chartTitle}>{title}</Text>
@@ -433,7 +443,7 @@ function RankList({ title, items, empty }: { title: string; items: { text: strin
                 <Text style={styles.muted}>{empty}</Text>
             ) : (
                 items.map((it, i) => (
-                    <View key={i} style={styles.rankRow}>
+                    <View key={it.text} style={styles.rankRow}>
                         <Text style={styles.rankText} numberOfLines={1}>
                             {i + 1}. {it.text}
                         </Text>
