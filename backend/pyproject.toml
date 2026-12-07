@@ -22,7 +22,7 @@ dev = [
 ]
 # Only needed to run the load test (see loadtest/README.md)
 loadtest = [
-    "locust~=2.47.0",
+    "locust>=2.47,<2.49",
 ]
 # Only needed to build the privacy site for GitHub Pages
 site = [
