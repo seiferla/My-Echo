@@ -7,6 +7,10 @@ import main
 
 
 class TestLifespanCleanup(unittest.IsolatedAsyncioTestCase):
+    async def _run_and_fail(self):
+        async with main.lifespan(main.app):
+            raise RuntimeError("stopped")
+
     async def test_opens_and_closes_the_database(self):
         with patch.object(main, "init_db", AsyncMock()) as init, patch.object(main, "close_db", AsyncMock()) as close:
             async with main.lifespan(main.app):
@@ -17,8 +21,7 @@ class TestLifespanCleanup(unittest.IsolatedAsyncioTestCase):
     async def test_closes_the_database_when_the_app_stops_with_an_error(self):
         with patch.object(main, "init_db", AsyncMock()), patch.object(main, "close_db", AsyncMock()) as close:
             with self.assertRaises(RuntimeError):
-                async with main.lifespan(main.app):
-                    raise RuntimeError("stopped")
+                await self._run_and_fail()
             close.assert_awaited_once()
 
     async def test_finishes_pending_usage_rows_before_the_pool_closes(self):
@@ -38,8 +41,7 @@ class TestLifespanCleanup(unittest.IsolatedAsyncioTestCase):
         close_mock = AsyncMock(side_effect=close)
         with patch.object(main, "init_db", AsyncMock()), patch.object(main, "close_db", close_mock):
             with self.assertRaises(RuntimeError):
-                async with main.lifespan(main.app):
-                    raise RuntimeError("stopped")
+                await self._run_and_fail()
         close_mock.assert_awaited_once()
 
 
