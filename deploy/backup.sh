@@ -6,7 +6,7 @@
 #   ./backup.sh restore <file> <db-url>  -> restore into another database (a TEST database!)
 set -euo pipefail
 cd "$(dirname "$0")"
-env_get() { grep -E "^$1=" .env | tail -n 1 | cut -d= -f2- || true; }
+env_get() { local key=$1; grep -E "^${key}=" .env | tail -n 1 | cut -d= -f2- || true; }
 PG_IMAGE=postgres:17   # same major version as Supabase (supabase/config.toml)
 
 if [[ "${1:-}" = "restore" ]]; then

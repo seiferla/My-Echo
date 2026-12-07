@@ -28,8 +28,8 @@ def load_settings(repo_root: str) -> dict:
         return settings
     out = subprocess.run(["npx", "--yes", "supabase", "status", "-o", "env"], cwd=repo_root,
                          capture_output=True, text=True, check=True).stdout
-    status = dict(line.split("=", 1) for line in out.splitlines() if "=" in line)
-    status = {k: v.strip().strip('"') for k, v in status.items()}
+    status = {k: v.strip().strip('"')
+              for k, v in (line.split("=", 1) for line in out.splitlines() if "=" in line)}
     settings["SUPABASE_URL"] = settings["SUPABASE_URL"] or status["API_URL"]
     settings["SUPABASE_PUBLISHABLE_KEY"] = settings["SUPABASE_PUBLISHABLE_KEY"] or status["PUBLISHABLE_KEY"]
     settings["SUPABASE_SECRET_KEY"] = settings["SUPABASE_SECRET_KEY"] or status["SECRET_KEY"]
