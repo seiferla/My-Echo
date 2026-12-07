@@ -25,7 +25,7 @@ async function readRaw(): Promise<string | null> {
 
 async function writeRaw(json: string): Promise<void> {
     if (isWeb) return storage.setItem(scoped(WEB_KEY_BASE), json);
-    phrasesFileRef().write(json);
+    void phrasesFileRef().write(json);
 }
 
 export interface Phrase {

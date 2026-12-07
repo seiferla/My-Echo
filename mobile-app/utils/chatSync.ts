@@ -59,7 +59,7 @@ export async function syncChats(local: Chat[]): Promise<Chat[] | null> {
                 c.messages.length !== r.messages.length ||
                 (c.timestamp ?? 0) !== (r.timestamp ?? 0)
             ) {
-                pushChat(c);
+                void pushChat(c);
             }
         }
 

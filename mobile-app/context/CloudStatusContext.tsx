@@ -55,7 +55,7 @@ export function CloudStatusProvider({ children }: { children: React.ReactNode })
             }
         };
 
-        check(); // once at start
+        void check(); // once at start
         const interval = setInterval(check, CHECK_INTERVAL_MS);
         return () => clearInterval(interval);
     }, []);

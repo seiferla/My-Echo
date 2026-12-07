@@ -11,7 +11,7 @@ export function useFastMode(): [boolean, (fast: boolean) => void] {
     const [fast, setFast] = useState(true);
 
     useEffect(() => {
-        storage.getItem(KEY).then((v) => {
+        void storage.getItem(KEY).then((v) => {
             if (v === '0') setFast(false);
         });
     }, []);

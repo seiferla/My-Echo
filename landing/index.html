@@ -709,7 +709,7 @@
     var counters = Array.prototype.slice.call(rows.querySelectorAll('[data-to]'));
     function barsFrame(p) {
       rows.style.setProperty('--p', p.toFixed(3));
-      counters.forEach(function (c) { c.textContent = Math.round(parseFloat(c.getAttribute('data-to')) * p); });
+      counters.forEach(function (c) { c.textContent = Math.round(Number.parseFloat(c.getAttribute('data-to')) * p); });
     }
 
     // ---- one scroll loop drives everything that is scrubbed
@@ -750,7 +750,7 @@
       });
       enters.forEach(function (el) {
         var r = el.getBoundingClientRect();
-        var d = parseFloat(el.getAttribute('data-d') || '0');
+        var d = Number.parseFloat(el.getAttribute('data-d') || '0');
         el.style.setProperty('--p', easeOut(clamp((vh * 0.98 - r.top) / (vh * 0.6) - d)).toFixed(3));
       });
       var rr = rows.getBoundingClientRect();

@@ -53,7 +53,7 @@ export function createTypingPrefetcher(
         const key = keyOf(s, voice, model);
         if (requested.has(key)) return;
         requested.add(key);
-        prefetch(s, voice, model, () => wanted.has(s)).then(() => {
+        void prefetch(s, voice, model, () => wanted.has(s)).then(() => {
             // No longer in the text (dropped or outdated): may be requested again later.
             if (!wanted.has(s)) requested.delete(key);
         });

@@ -7,6 +7,7 @@ Per level: median and range (min to max) over the runs. No standard deviation: n
 import csv
 import glob
 import json
+import math
 import os
 import statistics
 import sys
@@ -64,7 +65,7 @@ def one_run(run_dir: str) -> dict:
 
 
 def spread(values: list[float], unit: str = "", digits: int = 0) -> str:
-    v = [x for x in values if x == x]  # drop NaN
+    v = [x for x in values if not math.isnan(x)]  # drop NaN
     if not v:
         return "n/a"
     f = f"{{:.{digits}f}}"

@@ -29,7 +29,7 @@ export async function authHeaders(): Promise<Record<string, string>> {
 // Refresh tokens only in the foreground, as Supabase recommends for React Native.
 if (supabase) {
     AppState.addEventListener('change', (state) => {
-        if (state === 'active') supabase.auth.startAutoRefresh();
-        else supabase.auth.stopAutoRefresh();
+        if (state === 'active') void supabase.auth.startAutoRefresh();
+        else void supabase.auth.stopAutoRefresh();
     });
 }

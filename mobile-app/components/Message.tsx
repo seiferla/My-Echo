@@ -40,7 +40,7 @@ export function Message({ message, onStartEdit, autoPlay }: MessageProps) {
 
     useEffect(() => {
         if (autoPlay && isUser) {
-            handleSpeak();
+            void handleSpeak();
         }
         return () => {
             stopSpeaking();

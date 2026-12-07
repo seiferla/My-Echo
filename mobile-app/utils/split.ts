@@ -35,18 +35,25 @@ export function splitCompletedSentences(text: string): SentenceSplit {
     let start = 0;
     const n = text.length;
 
-    for (let i = 0; i < n; i++) {
+    let i = 0;
+    while (i < n) {
         const c = text[i];
-        if (c !== '.' && c !== '!' && c !== '?') continue;
+        if (c !== '.' && c !== '!' && c !== '?') {
+            i++;
+            continue;
+        }
 
         const end = scanSentenceEnd(text, i);
-        if (end === null) continue;
+        if (end === null) {
+            i++;
+            continue;
+        }
 
         const sentence = text.slice(start, end).trim();
         if (sentence.length > 0) completed.push(sentence);
 
         start = end;
-        i = end - 1;
+        i = end;
     }
 
     return { completed, remainder: text.slice(start).trim() };

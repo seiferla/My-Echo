@@ -54,11 +54,13 @@ async def lifespan(app: FastAPI):
     if TTS_PROVIDER == "mock":
         logger.warning("TTS_PROVIDER=mock: there is NO real speech. For load tests only.")
     await init_db()
-    yield
-    # Finish pending usage rows before the pool closes, so no request is lost on shutdown.
-    if _usage_tasks:
-        await asyncio.gather(*_usage_tasks, return_exceptions=True)
-    await close_db()
+    try:
+        yield
+    finally:
+        # Finish pending usage rows before the pool closes, so no request is lost on shutdown.
+        if _usage_tasks:
+            await asyncio.gather(*_usage_tasks, return_exceptions=True)
+        await close_db()
 
 
 # No Swagger UI and no OpenAPI file: they would list every route publicly.

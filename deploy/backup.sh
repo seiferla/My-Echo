@@ -9,10 +9,10 @@ cd "$(dirname "$0")"
 env_get() { grep -E "^$1=" .env | tail -n 1 | cut -d= -f2- || true; }
 PG_IMAGE=postgres:17   # same major version as Supabase (supabase/config.toml)
 
-if [ "${1:-}" = "restore" ]; then
+if [[ "${1:-}" = "restore" ]]; then
   file=${2:?file missing}
   target=${3:?target database URL missing}
-  [ -f "$file" ] || { echo "No such file: $file" >&2; exit 1; }
+  [[ -f "$file" ]] || { echo "No such file: $file" >&2; exit 1; }
   TARGET_URL=$target docker run --rm --network host -e TARGET_URL \
     -v "$(cd "$(dirname "$file")" && pwd):/backup:ro" $PG_IMAGE \
     sh -c "pg_restore --clean --if-exists --no-owner --no-privileges -d \"\$TARGET_URL\" /backup/$(basename "$file")"
@@ -20,7 +20,7 @@ if [ "${1:-}" = "restore" ]; then
   exit 0
 fi
 
-if [ "${1:-}" = "verify" ]; then
+if [[ "${1:-}" = "verify" ]]; then
   START=$(date +%s)
   net=myecho-restore-net
   db=myecho-restore-db
@@ -79,7 +79,7 @@ exit $fail
 COMPARE
   echo
   echo "Backup and restore test took $(( $(date +%s) - START )) s"
-  [ "$rc" -eq 0 ] && echo "RESTORE TEST PASSED" || { echo "RESTORE TEST FAILED"; exit 1; }
+  [[ "$rc" -eq 0 ]] && echo "RESTORE TEST PASSED" || { echo "RESTORE TEST FAILED"; exit 1; }
   exit 0
 fi
 
