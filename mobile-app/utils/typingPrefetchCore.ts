@@ -32,7 +32,7 @@ export function isEditAtEnd(prev: string, next: string): boolean {
     const max = Math.min(a.length, b.length);
     while (prefix < max && a[prefix] === b[prefix]) prefix++;
     // Look for a common end only after the common start.
-    return a.length === prefix || b.length === prefix || a[a.length - 1] !== b[b.length - 1];
+    return a.length === prefix || b.length === prefix || a.at(-1) !== b.at(-1);
 }
 
 export function createTypingPrefetcher(

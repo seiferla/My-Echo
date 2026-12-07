@@ -43,12 +43,12 @@ let _indexFile: File | null = null;
 let _ownerName: string | null = null;
 
 function cacheDirRef(): Directory {
-    if (!_cacheDir) _cacheDir = new Directory(Paths.document, scoped('tts-cache'));
+    _cacheDir ??= new Directory(Paths.document, scoped('tts-cache'));
     return _cacheDir;
 }
 
 function indexFileRef(): File {
-    if (!_indexFile) _indexFile = new File(cacheDirRef(), 'index.json');
+    _indexFile ??= new File(cacheDirRef(), 'index.json');
     return _indexFile;
 }
 

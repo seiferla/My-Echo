@@ -1,6 +1,6 @@
 const { withDangerousMod } = require('expo/config-plugins');
-const fs = require('fs');
-const path = require('path');
+const fs = require('node:fs');
+const path = require('node:path');
 
 /**
  * Expo config plugin: sets the Gradle wrapper version in
@@ -39,7 +39,7 @@ module.exports = function withGradleWrapperVersion(config, { version } = {}) {
             const contents = fs.readFileSync(wrapperPath, 'utf8');
             const patched = contents.replace(
                 /distributionUrl=.*$/m,
-                `distributionUrl=https\\://services.gradle.org/distributions/gradle-${version}-bin.zip`
+                String.raw`distributionUrl=https\://services.gradle.org/distributions/gradle-${version}-bin.zip`
             );
 
             if (patched === contents && !contents.includes(`gradle-${version}-bin.zip`)) {
