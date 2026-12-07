@@ -23,7 +23,7 @@ interface MessageProps {
     autoPlay?: boolean;
 }
 
-export function Message({ message, onStartEdit, autoPlay }: MessageProps) {
+export function Message({ message, onStartEdit, autoPlay }: Readonly<MessageProps>) {
     const isUser = message.role === 'user';
     const { isAvailable, voice, model } = useCloudStatus();
     const [isPlaying, setIsPlaying] = useState(false);

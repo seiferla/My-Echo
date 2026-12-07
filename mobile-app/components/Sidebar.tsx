@@ -40,7 +40,7 @@ export function Sidebar({
     onRenameChat,
     onDeleteChat,
     onClose 
-}: SidebarProps) {
+}: Readonly<SidebarProps>) {
     const router = useRouter();
     const { session } = useAuth();
     const email = session?.user.email ?? '';

@@ -39,7 +39,7 @@ export function ComposeModal({
     onSave,
     onSend,
     onSaveEdit,
-}: ComposeModalProps) {
+}: Readonly<ComposeModalProps>) {
     const composeScrollRef = useRef<ScrollViewInstance>(null);
     const isEmpty = !value.trim();
 

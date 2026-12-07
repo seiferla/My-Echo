@@ -41,7 +41,7 @@ function RootStack() {
 }
 
 // A new key on account change remounts the provider, so it loads the new account's data.
-function UserScope({ children }: { children: React.ReactNode }) {
+function UserScope({ children }: Readonly<{ children: React.ReactNode }>) {
   const { session } = useAuth();
   return (
     <PhrasesProvider key={session?.user.id ?? 'signed-out'}>{children}</PhrasesProvider>
