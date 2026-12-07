@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
 import { BACKEND_HEALTH_URL } from '../utils/config';
 
 const TAG = '[myEcho][Health]';
@@ -21,7 +21,7 @@ const CloudStatusContext = createContext<CloudStatusContextType>({
  * model. voice/model are part of the cache key, so after a voice change in
  * the backend no old audio is played. Used in _layout.tsx.
  */
-export function CloudStatusProvider({ children }: { children: React.ReactNode }) {
+export function CloudStatusProvider({ children }: Readonly<{ children: React.ReactNode }>) {
     const [isAvailable, setIsAvailable] = useState(false);
     const [voice, setVoice] = useState('');
     const [model, setModel] = useState('');
@@ -60,8 +60,10 @@ export function CloudStatusProvider({ children }: { children: React.ReactNode })
         return () => clearInterval(interval);
     }, []);
 
+    const value = useMemo(() => ({ isAvailable, voice, model }), [isAvailable, voice, model]);
+
     return (
-        <CloudStatusContext.Provider value={{ isAvailable, voice, model }}>
+        <CloudStatusContext.Provider value={value}>
             {children}
         </CloudStatusContext.Provider>
     );

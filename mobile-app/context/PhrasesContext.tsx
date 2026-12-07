@@ -50,7 +50,7 @@ const PhrasesContext = createContext<PhrasesContextType>({
  * Every change is written to the JSON file directly; the list is small, so
  * no debounce is needed.
  */
-export function PhrasesProvider({ children }: { children: React.ReactNode }) {
+export function PhrasesProvider({ children }: Readonly<{ children: React.ReactNode }>) {
     const { isAvailable, voice, model } = useCloudStatus();
     const [phrases, setPhrases] = useState<Phrase[]>([]);
     const [settings, setSettings] = useState<PhraseSettings>(DEFAULT_SETTINGS);
@@ -60,19 +60,19 @@ export function PhrasesProvider({ children }: { children: React.ReactNode }) {
 
     useEffect(() => {
         let alive = true;
-        void loadPhraseStore().then((store) => {
+        void (async () => {
+            const store = await loadPhraseStore();
             if (!alive) return;
             setPhrases(store.phrases);
             setSettings(store.settings);
             setReady(true);
 
             // Show local phrases at once (also offline), then sync in the background.
-            void syncPhraseStore(store).then((synced) => {
-                if (!alive || !synced) return;
-                setPhrases(synced.phrases);
-                setSettings(synced.settings);
-            });
-        });
+            const synced = await syncPhraseStore(store);
+            if (!alive || !synced) return;
+            setPhrases(synced.phrases);
+            setSettings(synced.settings);
+        })();
         return () => {
             alive = false;
         };
