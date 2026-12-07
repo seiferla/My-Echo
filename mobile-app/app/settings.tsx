@@ -17,7 +17,7 @@ interface RowProps {
 }
 
 /** One full-width row with a big touch target and a visible text label. */
-function SettingsRow({ icon: Icon, label, subtitle, onPress, isLast }: RowProps) {
+function SettingsRow({ icon: Icon, label, subtitle, onPress, isLast }: Readonly<RowProps>) {
     return (
         <TouchableOpacity
             onPress={onPress}
@@ -35,6 +35,12 @@ function SettingsRow({ icon: Icon, label, subtitle, onPress, isLast }: RowProps)
     );
 }
 
+function voiceStatusLabel(hasVoice?: boolean): string | undefined {
+    if (hasVoice === undefined) return undefined;
+    if (hasVoice) return 'Eigene Stimme aktiv';
+    return 'Standardstimme';
+}
+
 export default function SettingsScreen() {
     const router = useRouter();
     const { session, signOut, deleteAccount } = useAuth();
@@ -50,8 +56,7 @@ export default function SettingsScreen() {
         }, [])
     );
 
-    const voiceStatus =
-        hasVoice === undefined ? undefined : hasVoice ? 'Eigene Stimme aktiv' : 'Standardstimme';
+    const voiceStatus = voiceStatusLabel(hasVoice);
 
     const handleLogout = () => {
         confirmAction(
