@@ -15,7 +15,7 @@ interface PhraseBarProps {
     onSelect: (phrase: Phrase) => void;
 }
 
-export function PhraseBar({ phrases, variant, speaksInstantly, onSelect }: PhraseBarProps) {
+export function PhraseBar({ phrases, variant, speaksInstantly, onSelect }: Readonly<PhraseBarProps>) {
     if (phrases.length === 0) return null;
 
     const isGrid = variant === 'grid';

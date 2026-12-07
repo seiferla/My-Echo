@@ -37,7 +37,7 @@ interface ChatAreaProps {
     onUpdateChat: (messages: ChatMessage[]) => void;
 }
 
-export function ChatArea({ chat, onUpdateChat }: ChatAreaProps) {
+export function ChatArea({ chat, onUpdateChat }: Readonly<ChatAreaProps>) {
     const { visiblePhrases, settings, recordUse } = usePhrases();
     const { isAvailable, voice, model } = useCloudStatus();
     const [fastMode, setFastMode] = useFastMode();
