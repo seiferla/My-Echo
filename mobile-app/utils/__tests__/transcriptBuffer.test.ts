@@ -42,4 +42,17 @@ describe('TranscriptBuffer', () => {
         buffer.prune(30_001);
         expect(buffer.size).toBe(0);
     });
+
+    it('uses the current time by default', () => {
+        const buffer = new TranscriptBuffer();
+        buffer.push('hallo');
+        expect(buffer.text()).toBe('hallo');
+    });
+
+    it('prunes using the current time by default', () => {
+        const buffer = new TranscriptBuffer();
+        buffer.push('alt', Date.now() - 40_000);
+        buffer.prune();
+        expect(buffer.size).toBe(0);
+    });
 });

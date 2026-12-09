@@ -63,6 +63,59 @@ describe('useSpeechToText', () => {
         expect(mockStart).toHaveBeenCalledTimes(1);
     });
 
+    it('appends finalized results to the transcript', async () => {
+        const { result } = await renderHook(() => useSpeechToText('/models/vosk-de'));
+        await waitFor(() => expect(result.current.status).toBe('ready'));
+
+        const onResult = mockOnResult.mock.calls[0][0];
+        await act(async () => {
+            onResult('Wie geht es dir?');
+        });
+        await act(async () => {
+            onResult('Gut, danke.');
+        });
+
+        expect(result.current.transcript).toBe('Wie geht es dir? Gut, danke.');
+    });
+
+    it('shows the partial result', async () => {
+        const { result } = await renderHook(() => useSpeechToText('/models/vosk-de'));
+        await waitFor(() => expect(result.current.status).toBe('ready'));
+
+        const onPartialResult = mockOnPartialResult.mock.calls[0][0];
+        await act(async () => {
+            onPartialResult('Wie geht');
+        });
+
+        expect(result.current.partial).toBe('Wie geht');
+    });
+
+    it('surfaces recognition errors', async () => {
+        const { result } = await renderHook(() => useSpeechToText('/models/vosk-de'));
+        await waitFor(() => expect(result.current.status).toBe('ready'));
+
+        const onError = mockOnError.mock.calls[0][0];
+        await act(async () => {
+            onError('boom');
+        });
+
+        expect(result.current.status).toBe('error');
+        expect(result.current.error).toBe('boom');
+    });
+
+    it('surfaces start failures', async () => {
+        mockStart.mockRejectedValue(new Error('mic denied'));
+        const { result } = await renderHook(() => useSpeechToText('/models/vosk-de'));
+        await waitFor(() => expect(result.current.status).toBe('ready'));
+
+        await act(async () => {
+            await result.current.startListening();
+        });
+
+        expect(result.current.status).toBe('error');
+        expect(result.current.error).toBe('mic denied');
+    });
+
     it('unloads the model on unmount', async () => {
         const { result, unmount } = await renderHook(() => useSpeechToText('/models/vosk-de'));
         await waitFor(() => expect(result.current.status).toBe('ready'));
@@ -70,5 +123,28 @@ describe('useSpeechToText', () => {
         unmount();
 
         expect(mockUnload).toHaveBeenCalled();
+    });
+
+    it('surfaces load failures', async () => {
+        mockLoadModel.mockRejectedValue(new Error('load boom'));
+        const { result } = await renderHook(() => useSpeechToText('/models/vosk-de'));
+
+        await waitFor(() => expect(result.current.status).toBe('error'));
+        expect(result.current.error).toBe('load boom');
+    });
+
+    it('stops listening and returns to ready', async () => {
+        const { result } = await renderHook(() => useSpeechToText('/models/vosk-de'));
+        await waitFor(() => expect(result.current.status).toBe('ready'));
+
+        await act(async () => {
+            await result.current.startListening();
+        });
+        await act(async () => {
+            result.current.stopListening();
+        });
+
+        expect(mockStop).toHaveBeenCalled();
+        expect(result.current.status).toBe('ready');
     });
 });

@@ -71,4 +71,27 @@ describe('usePrediction', () => {
 
         expect(mockReleaseCompletionModel).toHaveBeenCalled();
     });
+
+    it('surfaces a load failure as error state', async () => {
+        mockLoadCompletionModel.mockRejectedValue(new Error('load failed'));
+
+        const { result } = await renderHook(() => usePrediction('/models/qwen.gguf'));
+
+        await waitFor(() => expect(result.current.status).toBe('error'));
+        expect(result.current.error).toBe('load failed');
+    });
+
+    it('returns null when completion fails', async () => {
+        const { result } = await renderHook(() => usePrediction('/models/qwen.gguf'));
+        await waitFor(() => expect(result.current.status).toBe('ready'));
+
+        mockCompleteSentence.mockRejectedValue(new Error('boom'));
+
+        let completion: string | null = 'x';
+        await act(async () => {
+            completion = await result.current.predict('Der Himmel ist');
+        });
+
+        expect(completion).toBeNull();
+    });
 });

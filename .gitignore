@@ -32,6 +32,7 @@ mobile-app/.idea/
 .env
 .env.local
 .env.*.local
+.env.sonar
 FETCH_HEAD
 
 # Python
