@@ -32,6 +32,8 @@ function RootStack() {
         <Stack.Screen name="phrases" />
         <Stack.Screen name="voice" />
         <Stack.Screen name="settings" />
+        <Stack.Screen name="spike-predict" />
+        <Stack.Screen name="spike-stt" />
       </Stack.Protected>
       <Stack.Protected guard={!session}>
         <Stack.Screen name="login" />

@@ -19,7 +19,10 @@
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"
       },
-      "package": "io.github.seiferla.myecho"
+      "package": "io.github.seiferla.myecho",
+      "permissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -39,6 +42,18 @@
         "expo-audio",
         {
           "enableBackgroundPlayback": true
+        }
+      ],
+      [
+        "react-native-vosk",
+        {
+          "iOSMicrophonePermission": "myEcho braucht Zugriff auf das Mikrofon, um Sprache zu erkennen."
+        }
+      ],
+      [
+        "llama.rn",
+        {
+          "enableOpenCLAndHexagon": false
         }
       ],
       [
