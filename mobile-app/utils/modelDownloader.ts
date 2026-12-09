@@ -66,7 +66,7 @@ async function download(spec: ModelSpec, destination: File, onProgress?: (p: Dow
     await verifyFile(destination, spec);
 }
 
-async function extract(zipFile: File, targetDir: Directory): Promise<void> {
+export async function extract(zipFile: File, targetDir: Directory): Promise<void> {
     const data = await zipFile.bytes();
     const entries = unzipSync(data);
     const files = Object.entries(entries).filter(([path]) => !path.endsWith('/'));
