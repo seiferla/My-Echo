@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { Button, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useModelDownload } from '../hooks/useModelDownload';
 import { usePrediction } from '../hooks/usePrediction';
+import { MODEL_SPECS } from '../utils/modelConfig';
 
 export default function SpikePredictScreen() {
-    const [pathInput, setPathInput] = useState('');
-    const [modelPath, setModelPath] = useState('');
     const [prefix, setPrefix] = useState('');
     const [result, setResult] = useState<string | null>(null);
-    const { status, error, predict } = usePrediction(modelPath);
+    const download = useModelDownload(MODEL_SPECS.qwen3);
+    const { status, error: predictionError, predict } = usePrediction(download.uri ?? '');
 
     const run = async () => {
         setResult(null);
@@ -17,14 +18,11 @@ export default function SpikePredictScreen() {
     return (
         <View style={styles.container}>
             <Text style={styles.title}>Spike: Wortvorhersage (Qwen3)</Text>
-            <TextInput
-                style={styles.input}
-                placeholder="Pfad zur GGUF-Datei (file://...)"
-                value={pathInput}
-                onChangeText={setPathInput}
-                autoCapitalize="none"
-            />
-            <Button title="Modell laden" onPress={() => setModelPath(pathInput.trim())} />
+            <Text>Modell: {download.status} {Math.round(download.progress * 100)}%</Text>
+            {download.error ? <Text style={styles.error}>{download.error}</Text> : null}
+            {download.status === 'error' ? (
+                <Button title="Erneut versuchen" onPress={() => void download.retry()} />
+            ) : null}
             <TextInput
                 style={styles.input}
                 placeholder="Satzanfang"
@@ -32,7 +30,7 @@ export default function SpikePredictScreen() {
                 onChangeText={setPrefix}
             />
             <Text>Status: {status}</Text>
-            {error ? <Text style={styles.error}>{error}</Text> : null}
+            {predictionError ? <Text style={styles.error}>{predictionError}</Text> : null}
             <Button
                 title="Vervollständigen"
                 onPress={() => void run()}

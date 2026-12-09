@@ -3,9 +3,27 @@ import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import SpikePredictScreen from '../spike-predict';
 import SpikeSttScreen from '../spike-stt';
 
+const mockRetry = jest.fn();
 const mockPredict = jest.fn<(prefix: string) => Promise<string | null>>();
 const mockStartListening = jest.fn<() => Promise<void>>();
 const mockStopListening = jest.fn();
+
+const mockDownloadState = {
+    status: 'ready',
+    progress: 1,
+    error: null as string | null,
+    uri: 'file:///models/model.gguf',
+};
+
+jest.mock('../../hooks/useModelDownload', () => ({
+    useModelDownload: () => ({
+        status: mockDownloadState.status,
+        progress: mockDownloadState.progress,
+        error: mockDownloadState.error,
+        uri: mockDownloadState.uri,
+        retry: () => mockRetry(),
+    }),
+}));
 
 jest.mock('../../hooks/usePrediction', () => ({
     usePrediction: () => ({
@@ -28,6 +46,8 @@ jest.mock('../../hooks/useSpeechToText', () => ({
 
 describe('spike screens', () => {
     beforeEach(() => {
+        mockDownloadState.status = 'ready';
+        mockDownloadState.error = null;
         mockPredict.mockResolvedValue('blau.');
         mockStartListening.mockResolvedValue(undefined);
         jest.clearAllMocks();
@@ -60,5 +80,19 @@ describe('spike screens', () => {
         await fireEvent.press(getByText('Zuhören'));
 
         await waitFor(() => expect(mockStartListening).toHaveBeenCalled());
+    });
+
+    it('shows and triggers retry on download error', async () => {
+        mockDownloadState.status = 'error';
+        mockDownloadState.error = 'boom';
+
+        const predictScreen = await render(<SpikePredictScreen />);
+        expect(predictScreen.getByText('Erneut versuchen')).toBeTruthy();
+        await fireEvent.press(predictScreen.getByText('Erneut versuchen'));
+        expect(mockRetry).toHaveBeenCalled();
+
+        const sttScreen = await render(<SpikeSttScreen />);
+        await fireEvent.press(sttScreen.getByText('Erneut versuchen'));
+        expect(mockRetry).toHaveBeenCalledTimes(2);
     });
 });
