@@ -17,22 +17,14 @@ describe('useReportModelsReady', () => {
         jest.clearAllMocks();
     });
 
-    it('reports ready when both models are ready', async () => {
-        await renderHook(() => useReportModelsReady('ready', 'ready'));
+    it.each([
+        ['ready', 'ready', { voskDe: 'ready', qwen3: 'ready' }],
+        ['error', 'ready', { voskDe: 'failed', qwen3: 'ready' }],
+        ['ready', 'error', { voskDe: 'ready', qwen3: 'failed' }],
+    ])('reports for vosk=%s and qwen=%s', async (vosk, qwen, expected) => {
+        await renderHook(() => useReportModelsReady(vosk, qwen));
 
-        expect(mockReportModelStatusOnce).toHaveBeenCalledWith({ voskDe: 'ready', qwen3: 'ready' });
-    });
-
-    it('reports failed vosk when it errors', async () => {
-        await renderHook(() => useReportModelsReady('error', 'ready'));
-
-        expect(mockReportModelStatusOnce).toHaveBeenCalledWith({ voskDe: 'failed', qwen3: 'ready' });
-    });
-
-    it('reports failed qwen when it errors', async () => {
-        await renderHook(() => useReportModelsReady('ready', 'error'));
-
-        expect(mockReportModelStatusOnce).toHaveBeenCalledWith({ voskDe: 'ready', qwen3: 'failed' });
+        expect(mockReportModelStatusOnce).toHaveBeenCalledWith(expected);
     });
 
     it('does not report while pending', async () => {
