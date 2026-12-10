@@ -48,11 +48,26 @@ const WORD_EXAMPLES: Array<[string, string]> = [
     ['Heute ist das Wetter', 'schön, schlecht, kalt'],
 ];
 
-export function buildWordPrompt(prefix: string): string {
+const MAX_CONTEXT_CHARS = 200;
+
+/** Shortens the heard text to its last words (max 200 chars) and removes extra whitespace. */
+export function normalizeContext(context?: string): string {
+    const clean = (context ?? '').replace(/\s+/g, ' ').trim();
+    if (clean.length <= MAX_CONTEXT_CHARS) return clean;
+    const tail = clean.slice(-MAX_CONTEXT_CHARS);
+    // Do not start in the middle of a word.
+    const firstSpace = tail.indexOf(' ');
+    return firstSpace === -1 ? tail : tail.slice(firstSpace + 1);
+}
+
+/** The optional context is what the other person said just before. Without it the prompt is unchanged. */
+export function buildWordPrompt(prefix: string, context?: string): string {
     const lines = ['Nächste mögliche Wörter für deutsche Sätze:', ''];
     for (const [sentence, words] of WORD_EXAMPLES) {
         lines.push(`Satz: ${sentence}`, `Wörter: ${words}`, '');
     }
+    const heard = normalizeContext(context);
+    if (heard) lines.push(`Gesprächspartner sagte: ${heard}`);
     lines.push(`Satz: ${prefix.trim()}`, 'Wörter:');
     return lines.join('\n');
 }
@@ -136,10 +151,10 @@ export async function completeSentence(prefix: string, options?: CompleteOptions
     return postProcess(result.content || result.text || '', prefix);
 }
 
-export async function predictWords(prefix: string, n = 3): Promise<string[]> {
+export async function predictWords(prefix: string, n = 3, heardContext?: string): Promise<string[]> {
     if (!context) throw new Error('Model not loaded');
     const result = await context.completion({
-        prompt: buildWordPrompt(prefix),
+        prompt: buildWordPrompt(prefix, heardContext),
         n_predict: 16,
         temperature: 0.2,
         top_k: 20,
