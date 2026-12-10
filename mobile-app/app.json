@@ -60,7 +60,8 @@
         "expo-build-properties",
         {
           "android": {
-            "windowSoftInputMode": "adjustResize"
+            "windowSoftInputMode": "adjustResize",
+            "extraProguardRules": "-dontwarn java.awt.**\n-dontwarn com.sun.jna.**"
           }
         }
       ],
