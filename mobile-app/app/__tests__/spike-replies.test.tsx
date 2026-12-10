@@ -119,6 +119,6 @@ describe('spike replies', () => {
         mockDownloadState.error = 'boom';
         const { getAllByText } = await render(<SpikeRepliesScreen />);
 
-        expect(getAllByText('boom').length).toBe(2);
+        expect(getAllByText('boom')).toHaveLength(2);
     });
 });
