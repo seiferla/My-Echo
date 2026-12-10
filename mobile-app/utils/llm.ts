@@ -41,6 +41,34 @@ export async function completeSentence(prefix: string, options?: CompleteOptions
     return (result.content || result.text).trim();
 }
 
+const REPLY_SYSTEM_PROMPT =
+    'Du schlägst kurze, natürliche Antworten vor, die eine Person als Nächstes sagen könnte. ' +
+    'Antworte mit genau vier Vorschlägen, einem pro Zeile, ohne Nummerierung oder Anführungszeichen.';
+
+export function parseReplies(raw: string): string[] {
+    return raw
+        .split('\n')
+        .map((line) => line.replace(/^\s*(?:\d+[.)]\s*|[-*•]\s*)/, '').trim())
+        .filter(Boolean)
+        .slice(0, 4);
+}
+
+export async function suggestReplies(input: string): Promise<string[]> {
+    if (!context) throw new Error('Model not loaded');
+    const result = await context.completion({
+        messages: [
+            { role: 'system', content: REPLY_SYSTEM_PROMPT },
+            { role: 'user', content: input },
+        ],
+        n_predict: 64,
+        temperature: 0.6,
+        top_k: 30,
+        top_p: 0.95,
+        stop: ['\n\n'],
+    });
+    return parseReplies(result.content || result.text);
+}
+
 export async function releaseCompletionModel(): Promise<void> {
     if (context) {
         await context.release();

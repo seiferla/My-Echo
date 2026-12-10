@@ -34,6 +34,7 @@ function RootStack() {
         <Stack.Screen name="settings" />
         <Stack.Screen name="spike-predict" />
         <Stack.Screen name="spike-stt" />
+        <Stack.Screen name="spike-replies" />
       </Stack.Protected>
       <Stack.Protected guard={!session}>
         <Stack.Screen name="login" />

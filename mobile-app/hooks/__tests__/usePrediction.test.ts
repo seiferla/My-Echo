@@ -4,11 +4,13 @@ import { usePrediction } from '../usePrediction';
 
 const mockLoadCompletionModel = jest.fn<() => Promise<void>>();
 const mockCompleteSentence = jest.fn<(prefix: string) => Promise<string>>();
+const mockSuggestReplies = jest.fn<(input: string) => Promise<string[]>>();
 const mockReleaseCompletionModel = jest.fn<() => Promise<void>>();
 
 jest.mock('../../utils/llm', () => ({
     loadCompletionModel: () => mockLoadCompletionModel(),
     completeSentence: (prefix: string) => mockCompleteSentence(prefix),
+    suggestReplies: (input: string) => mockSuggestReplies(input),
     releaseCompletionModel: () => mockReleaseCompletionModel(),
 }));
 
@@ -16,6 +18,7 @@ describe('usePrediction', () => {
     beforeEach(() => {
         mockLoadCompletionModel.mockResolvedValue(undefined);
         mockCompleteSentence.mockResolvedValue('blau.');
+        mockSuggestReplies.mockResolvedValue(['Ja.', 'Nein.']);
         mockReleaseCompletionModel.mockResolvedValue(undefined);
     });
 
@@ -93,5 +96,18 @@ describe('usePrediction', () => {
         });
 
         expect(completion).toBeNull();
+    });
+
+    it('suggests replies for a non-empty context', async () => {
+        const { result } = await renderHook(() => usePrediction('/models/qwen.gguf'));
+        await waitFor(() => expect(result.current.status).toBe('ready'));
+
+        let replies: string[] | null = null;
+        await act(async () => {
+            replies = await result.current.suggest('Wie geht es dir?');
+        });
+
+        expect(mockSuggestReplies).toHaveBeenCalledWith('Wie geht es dir?');
+        expect(replies).toEqual(['Ja.', 'Nein.']);
     });
 });
