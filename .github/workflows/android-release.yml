@@ -27,7 +27,7 @@ permissions:
   contents: write # needed to create a release for tags
 
 env:
-  NODE_VERSION: "24"
+  NODE_VERSION: "26"
   JAVA_VERSION: "21"
 
 jobs:
