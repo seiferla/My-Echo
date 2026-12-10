@@ -24,11 +24,12 @@ from db import (
     init_db, close_db, list_chats, upsert_chat, delete_chat,
     get_phrase_store, put_phrase_store, get_tts_stats, merge_tts_stats,
     get_user_voice, set_user_voice, delete_user_voice,
+    set_model_status, get_model_status,
     insert_tts_usage, get_monthly_chars, get_usage_summary,
 )
 from schemas import (
     MAX_MESSAGE_CHARS, MAX_STAT_DAYS, ChatModel, DayKey, PhraseStoreModel, TtsDayStatModel,
-    UsageModel, VoiceModel,
+    UsageModel, VoiceModel, ModelStatusModel,
 )
 
 logging.basicConfig(level=logging.INFO)
@@ -313,6 +314,17 @@ async def post_stats_tts(stats: dict[DayKey, TtsDayStatModel], user_id: CurrentU
     if len(stats) > MAX_STAT_DAYS:
         raise HTTPException(413, f"too many days (max {MAX_STAT_DAYS})")
     await merge_tts_stats(user_id, {day: s.model_dump() for day, s in stats.items()})
+    return {"status": "ok"}
+
+
+@app.get("/stats/models", response_model=ModelStatusModel | None)
+async def get_stats_models(user_id: CurrentUser):
+    return await get_model_status(user_id)
+
+
+@app.post("/stats/models")
+async def post_stats_models(status: ModelStatusModel, user_id: CurrentUser):
+    await set_model_status(user_id, status.model_dump())
     return {"status": "ok"}
 
 

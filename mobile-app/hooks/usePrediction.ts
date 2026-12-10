@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { completeSentence, loadCompletionModel, releaseCompletionModel } from '../utils/llm';
+import { completeSentence, loadCompletionModel, releaseCompletionModel, suggestReplies } from '../utils/llm';
 
 export type PredictionStatus = 'idle' | 'loading' | 'ready' | 'error';
 
@@ -45,5 +45,18 @@ export function usePrediction(modelPath: string) {
         }
     }, []);
 
-    return { status, error, predict };
+    const suggest = useCallback(async (contextText: string): Promise<string[] | null> => {
+        const trimmed = contextText.trim();
+        if (!trimmed || busyRef.current) return null;
+        busyRef.current = true;
+        try {
+            return await suggestReplies(trimmed);
+        } catch {
+            return null;
+        } finally {
+            busyRef.current = false;
+        }
+    }, []);
+
+    return { status, error, predict, suggest };
 }

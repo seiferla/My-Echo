@@ -64,3 +64,8 @@ class UsageModel(BaseModel):
     chars: int
     requests: int
     quotaChars: int  # 0 = no limit
+
+
+class ModelStatusModel(BaseModel):
+    voskDe: str = Field("pending", pattern="^(pending|ready|failed)$")
+    qwen3: str = Field("pending", pattern="^(pending|ready|failed)$")
