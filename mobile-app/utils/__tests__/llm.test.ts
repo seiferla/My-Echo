@@ -77,6 +77,15 @@ describe('llm', () => {
 
         expect(replies).toEqual(['Ja, gerne.', 'Nein, danke.', 'Vielleicht.', 'Später.']);
     });
+
+    it('suggests replies falling back to text when content is empty', async () => {
+        mockCompletion.mockResolvedValue({ content: '', text: 'Ja.\nNein.' });
+
+        await loadCompletionModel({ modelPath: '/models/qwen.gguf' });
+        const replies = await suggestReplies('Wie geht es dir?');
+
+        expect(replies).toEqual(['Ja.', 'Nein.']);
+    });
 });
 
 describe('parseReplies', () => {

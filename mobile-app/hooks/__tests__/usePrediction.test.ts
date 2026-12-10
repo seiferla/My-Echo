@@ -110,4 +110,18 @@ describe('usePrediction', () => {
         expect(mockSuggestReplies).toHaveBeenCalledWith('Wie geht es dir?');
         expect(replies).toEqual(['Ja.', 'Nein.']);
     });
+
+    it('returns null when suggestions fail', async () => {
+        const { result } = await renderHook(() => usePrediction('/models/qwen.gguf'));
+        await waitFor(() => expect(result.current.status).toBe('ready'));
+
+        mockSuggestReplies.mockRejectedValue(new Error('boom'));
+
+        let replies: string[] | null = ['x'];
+        await act(async () => {
+            replies = await result.current.suggest('Wie geht es dir?');
+        });
+
+        expect(replies).toBeNull();
+    });
 });
