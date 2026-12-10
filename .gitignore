@@ -33,6 +33,11 @@ mobile-app/.idea/
 .env.local
 .env.*.local
 .env.sonar
+.env.r2
+
+# Cloudflare wrangler (lokaler Zustand)
+.wrangler/
+
 FETCH_HEAD
 
 # Python
