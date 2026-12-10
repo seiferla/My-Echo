@@ -7,6 +7,7 @@ export const BACKEND_WARMUP_URL  = `${BACKEND_BASE}/warmup`;
 export const BACKEND_CHATS_URL   = `${BACKEND_BASE}/chats`;
 export const BACKEND_PHRASES_URL = `${BACKEND_BASE}/phrases`;
 export const BACKEND_TTS_STATS_URL = `${BACKEND_BASE}/stats/tts`;
+export const BACKEND_MODEL_STATUS_URL = `${BACKEND_BASE}/stats/models`;
 export const BACKEND_VOICE_URL   = `${BACKEND_BASE}/voice`;
 export const BACKEND_ACCOUNT_URL = `${BACKEND_BASE}/account`;
 export const BACKEND_USAGE_URL   = `${BACKEND_BASE}/usage`;

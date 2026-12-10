@@ -263,3 +263,30 @@ async def get_usage_summary(user_id: str) -> dict[str, Any]:
             user_id,
         )
     return {"month": row["month"], "chars": row["chars"], "requests": row["requests"]}
+
+
+# --- Model download status -----------------------------------------------------
+
+async def set_model_status(user_id: str, status: dict[str, str]) -> None:
+    """Stores which models the user has downloaded. One row per user."""
+    now = int(time.time() * 1000)
+    async with pool().acquire() as conn:
+        await conn.execute(
+            """INSERT INTO model_status (user_id, vosk_de, qwen3, updated_at)
+               VALUES ($1, $2, $3, $4)
+               ON CONFLICT (user_id) DO UPDATE SET
+                   vosk_de = EXCLUDED.vosk_de,
+                   qwen3 = EXCLUDED.qwen3,
+                   updated_at = EXCLUDED.updated_at""",
+            user_id, status["voskDe"], status["qwen3"], now,
+        )
+
+
+async def get_model_status(user_id: str) -> dict[str, str] | None:
+    async with pool().acquire() as conn:
+        row = await conn.fetchrow(
+            "SELECT vosk_de, qwen3 FROM model_status WHERE user_id = $1", user_id
+        )
+    if row is None:
+        return None
+    return {"voskDe": row["vosk_de"], "qwen3": row["qwen3"]}
