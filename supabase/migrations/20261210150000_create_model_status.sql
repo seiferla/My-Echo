@@ -4,8 +4,8 @@ create type public.model_status_value as enum ('pending', 'ready', 'failed');
 
 create table public.model_status (
     user_id    uuid   not null primary key references auth.users (id) on delete cascade,
-    vosk_de    public.model_status_value not null default 'pending',
-    qwen3      public.model_status_value not null default 'pending',
+    vosk_de    public.model_status_value not null,
+    qwen3      public.model_status_value not null,
     updated_at bigint not null
 );
 
