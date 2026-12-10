@@ -49,7 +49,7 @@ if [[ "$MIGRATE" -eq 1 ]]; then
   # The repo folder is mounted read-only and copied, so the CLI cannot write into the repo.
   DB_URL=$(env_get DATABASE_URL) docker run --rm -e DB_URL \
     -v "$(cd .. && pwd)/supabase:/src/supabase:ro" \
-    node:22-slim sh -c 'cp -r /src /work && cd /work &&
+    node:26-slim sh -c 'cp -r /src /work && cd /work &&
       npx --yes supabase@3.1.0 db push --remote="$DB_URL" --skip-vault --yes'
 fi
 

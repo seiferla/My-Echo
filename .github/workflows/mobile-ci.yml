@@ -27,7 +27,7 @@ env:
   # different npm versions, which check lockfiles with different strictness.
   # With a different version here, this check could be green
   # while the release build is still red.
-  NODE_VERSION: "24"
+  NODE_VERSION: "26"
 
 jobs:
   check:

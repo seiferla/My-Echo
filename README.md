@@ -19,7 +19,7 @@ Type what you want to say — myEcho speaks it in your own voice.
 ![Expo](https://img.shields.io/badge/Expo-58-000020?logo=expo&logoColor=white)
 ![React Native](https://img.shields.io/badge/React%20Native-0.88-61DAFB?logo=react&logoColor=black)
 ![TypeScript](https://img.shields.io/badge/TypeScript-7.0-3178C6?logo=typescript&logoColor=white)
-![Node](https://img.shields.io/badge/Node-24_LTS-339933?logo=node.js&logoColor=white)
+![Node](https://img.shields.io/badge/Node-26_LTS-339933?logo=node.js&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.165-009688?logo=fastapi&logoColor=white)
 ![Python](https://img.shields.io/badge/Python-3.14+-3776AB?logo=python&logoColor=white)
 ![Pydantic](https://img.shields.io/badge/Pydantic-2.14-E92063?logo=pydantic&logoColor=white)
@@ -158,7 +158,7 @@ My-Echo/
 
 ### Run Locally
 
-Requires Node 24 LTS (matches CI and the Docker image).
+Requires Node 26 LTS (matches CI and the Docker image).
 
 ```bash
 cd mobile-app

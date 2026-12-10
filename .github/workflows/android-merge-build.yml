@@ -32,7 +32,7 @@ permissions:
   contents: write # needed to create/delete the draft release
 
 env:
-  NODE_VERSION: "24"
+  NODE_VERSION: "26"
   JAVA_VERSION: "21"
   PREVIEW_TAG: android-preview
 
