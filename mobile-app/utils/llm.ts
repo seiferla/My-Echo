@@ -1,7 +1,14 @@
 import { initLlama, type LlamaContext } from 'llama.rn';
+import { toNativePath } from './modelPath';
+import { storage } from './storage';
 
 const SYSTEM_PROMPT =
     'Du vervollständigst deutsche Sätze. Antworte ausschließlich mit der fehlenden Fortsetzung, ohne den vorgegebenen Text zu wiederholen.';
+
+// Set before initLlama and removed after it returns (or throws).
+// If it is still set at the next start, the native load crashed the app.
+export const CRASH_FLAG_KEY = 'myEchoLlmLoading';
+export const CRASH_GUARD_MESSAGE = 'Das Modell konnte beim letzten Start nicht geladen werden.';
 
 export type CompletionConfig = {
     modelPath: string;
@@ -14,15 +21,102 @@ export type CompleteOptions = {
 };
 
 let context: LlamaContext | null = null;
+let loading: Promise<void> | null = null;
+// Number of active users (hooks). The model is released only when the last one lets go.
+let refCount = 0;
 
-export async function loadCompletionModel(config: CompletionConfig): Promise<void> {
-    if (context) return;
-    context = await initLlama({
-        model: config.modelPath,
-        n_ctx: config.nCtx ?? 1024,
-        n_gpu_layers: 0,
-        use_mlock: true,
-    });
+/**
+ * Cleans the raw model output: removes Qwen3 thinking blocks (also an unclosed one),
+ * trims, and drops the prefix if the model repeated it.
+ */
+export function postProcess(text: string, prefix: string): string {
+    let result = text.replace(/<think>[\s\S]*?<\/think>/g, '');
+    result = result.replace(/<think>[\s\S]*$/, '');
+    result = result.replace(/^[\s\S]*<\/think>/, '');
+    result = result.trim();
+
+    const cleanPrefix = prefix.trim();
+    if (cleanPrefix && result.toLowerCase().startsWith(cleanPrefix.toLowerCase())) {
+        result = result.slice(cleanPrefix.length).trim();
+    }
+    return result;
+}
+
+const WORD_EXAMPLES: Array<[string, string]> = [
+    ['Ich trinke gern einen', 'Kaffee, Tee, Saft'],
+    ['Kannst du mir bitte', 'helfen, das, mal'],
+    ['Heute ist das Wetter', 'schön, schlecht, kalt'],
+];
+
+export function buildWordPrompt(prefix: string): string {
+    const lines = ['Nächste mögliche Wörter für deutsche Sätze:', ''];
+    for (const [sentence, words] of WORD_EXAMPLES) {
+        lines.push(`Satz: ${sentence}`, `Wörter: ${words}`, '');
+    }
+    lines.push(`Satz: ${prefix.trim()}`, 'Wörter:');
+    return lines.join('\n');
+}
+
+/** Takes the first line of the model output, splits it at commas, returns distinct single words. */
+export function parseWords(text: string, n = 3): string[] {
+    const withoutThinking = postProcess(text, '');
+    const firstLine = withoutThinking.split('\n')[0] ?? '';
+    const seen = new Set<string>();
+    const words: string[] = [];
+    for (const part of firstLine.split(',')) {
+        const word = part
+            .trim()
+            .split(/\s+/)[0]
+            ?.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+        if (!word || word.length > 30) continue;
+        const key = word.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        words.push(word);
+        if (words.length >= n) break;
+    }
+    return words;
+}
+
+async function initContext(config: CompletionConfig): Promise<void> {
+    if ((await storage.getItem(CRASH_FLAG_KEY)) !== null) {
+        throw new Error(CRASH_GUARD_MESSAGE);
+    }
+    await storage.setItem(CRASH_FLAG_KEY, '1');
+    let created: LlamaContext;
+    try {
+        created = await initLlama({
+            model: toNativePath(config.modelPath),
+            n_ctx: config.nCtx ?? 512,
+            n_gpu_layers: 0,
+            use_mlock: false,
+        });
+    } finally {
+        // A JS error is no crash. Only a native crash leaves the flag behind.
+        await storage.removeItem(CRASH_FLAG_KEY);
+    }
+    if (refCount === 0) {
+        // Everyone released while we were loading: do not keep the model.
+        await created.release();
+        return;
+    }
+    context = created;
+}
+
+/** Acquires the model. Parallel calls share one load. Every call must be paired with a release. */
+export function loadCompletionModel(config: CompletionConfig): Promise<void> {
+    refCount += 1;
+    if (context) return Promise.resolve();
+    if (!loading) {
+        loading = initContext(config).finally(() => {
+            loading = null;
+        });
+    }
+    return loading;
+}
+
+export async function resetCrashGuard(): Promise<void> {
+    await storage.removeItem(CRASH_FLAG_KEY);
 }
 
 export async function completeSentence(prefix: string, options?: CompleteOptions): Promise<string> {
@@ -37,13 +131,41 @@ export async function completeSentence(prefix: string, options?: CompleteOptions
         top_k: 20,
         top_p: 0.9,
         stop: ['\n'],
+        enable_thinking: false,
     });
-    return (result.content || result.text).trim();
+    return postProcess(result.content || result.text || '', prefix);
+}
+
+export async function predictWords(prefix: string, n = 3): Promise<string[]> {
+    if (!context) throw new Error('Model not loaded');
+    const result = await context.completion({
+        prompt: buildWordPrompt(prefix),
+        n_predict: 16,
+        temperature: 0.2,
+        top_k: 20,
+        top_p: 0.9,
+        stop: ['\n'],
+    });
+    return parseWords(result.content || result.text || '', n);
+}
+
+/** Stops a running completion (best effort), so a newer request can start sooner. */
+export async function stopCompletion(): Promise<void> {
+    try {
+        await context?.stopCompletion();
+    } catch {
+        // Nothing running or already finished.
+    }
 }
 
 export async function releaseCompletionModel(): Promise<void> {
-    if (context) {
-        await context.release();
+    if (refCount > 0) refCount -= 1;
+    if (refCount > 0) return;
+    // If a load is still running, initContext releases the new context itself (refCount is 0).
+    if (loading) await loading.catch(() => {});
+    if (context && refCount === 0) {
+        const ctx = context;
         context = null;
+        await ctx.release();
     }
 }

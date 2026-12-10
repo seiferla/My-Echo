@@ -14,8 +14,14 @@ export default function SpikeSttScreen() {
             <Text style={styles.title}>Spike: Sprache zu Text (Vosk)</Text>
             <Text>Modell: {download.status} {Math.round(download.progress * 100)}%</Text>
             {download.error ? <Text style={styles.error}>{download.error}</Text> : null}
+            {download.status === 'idle' ? (
+                <Button title="Modell herunterladen" onPress={() => void download.start()} />
+            ) : null}
+            {download.status === 'downloading' ? (
+                <Button title="Abbrechen" onPress={() => download.cancel()} />
+            ) : null}
             {download.status === 'error' ? (
-                <Button title="Erneut versuchen" onPress={() => void download.retry()} />
+                <Button title="Erneut versuchen" onPress={() => void download.start()} />
             ) : null}
             <Text>Status: {status}</Text>
             {error ? <Text style={styles.error}>{error}</Text> : null}

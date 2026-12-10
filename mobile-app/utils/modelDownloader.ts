@@ -38,8 +38,28 @@ export function verifyIntegrity(
 async function verifyFile(file: File, spec: ModelSpec): Promise<void> {
     const hash = spec.sha256 ? await file.digest('SHA-256') : '';
     if (!verifyIntegrity(file.size, spec.sizeBytes, hash, spec.sha256)) {
-        file.delete();
         throw new Error(`Integrity check failed for ${spec.id}`);
+    }
+}
+
+// Best effort: cleaning up must never hide the real error.
+function safeDelete(entry: File | Directory): void {
+    try {
+        entry.delete();
+    } catch {
+        // Already gone.
+    }
+}
+
+// An archive needs the zip plus the extracted files at the same time.
+const DISK_FACTOR = { file: 1.2, archive: 2.5 } as const;
+
+function assertDiskSpace(spec: ModelSpec): void {
+    if (!spec.sizeBytes) return;
+    const needed = Math.ceil(spec.sizeBytes * DISK_FACTOR[spec.kind]);
+    if (Paths.availableDiskSpace < needed) {
+        const neededMb = Math.ceil(needed / 1_000_000);
+        throw new Error(`Not enough free storage. About ${neededMb} MB are needed for ${spec.id}.`);
     }
 }
 
@@ -57,10 +77,16 @@ export async function modelIsReady(spec: ModelSpec): Promise<boolean> {
     return (await marker.text()).trim().toLowerCase() === spec.sha256.toLowerCase();
 }
 
-async function download(spec: ModelSpec, destination: File, onProgress?: (p: DownloadProgress) => void): Promise<void> {
+async function download(
+    spec: ModelSpec,
+    destination: File,
+    onProgress: ((p: DownloadProgress) => void) | undefined,
+    signal: AbortSignal,
+): Promise<void> {
     if (!spec.url) throw new Error(`No download URL configured for ${spec.id}`);
     await File.downloadFileAsync(spec.url, destination, {
         idempotent: true,
+        signal,
         onProgress: (data) => onProgress?.({ receivedBytes: data.bytesWritten, totalBytes: data.totalBytes }),
     });
     await verifyFile(destination, spec);
@@ -86,24 +112,99 @@ export async function extract(zipFile: File, targetDir: Directory): Promise<void
     );
 }
 
-export async function ensureModel(spec: ModelSpec, onProgress?: (p: DownloadProgress) => void): Promise<File | Directory> {
-    if (await modelIsReady(spec)) return modelLocation(spec);
-
+async function runDownload(
+    spec: ModelSpec,
+    onProgress: (p: DownloadProgress) => void,
+    signal: AbortSignal,
+): Promise<File | Directory> {
     const models = modelsDir();
 
     if (spec.kind === 'file') {
         const destination = new File(models, spec.fileName);
-        await download(spec, destination, onProgress);
+        const part = new File(models, `${spec.fileName}.part`);
+        try {
+            await download(spec, part, onProgress, signal);
+            await part.move(destination,{ overwrite: true });
+        } catch (e) {
+            safeDelete(part);
+            throw e;
+        }
         await writeMarker(spec);
         return destination;
     }
 
-    const zip = new File(Paths.cache, `${spec.id}.zip`);
-    await download(spec, zip, onProgress);
+    const zipPart = new File(Paths.cache, `${spec.id}.zip.part`);
     const targetDir = new Directory(models, spec.fileName);
-    targetDir.create({ intermediates: true, idempotent: true });
-    await extract(zip, targetDir);
-    zip.delete();
+    const dirPart = new Directory(models, `${spec.fileName}.part`);
+    try {
+        await download(spec, zipPart, onProgress, signal);
+        safeDelete(dirPart);
+        dirPart.create({ intermediates: true, idempotent: true });
+        await extract(zipPart, dirPart);
+        safeDelete(targetDir);
+        await dirPart.move(targetDir,{ overwrite: true });
+    } catch (e) {
+        safeDelete(dirPart);
+        throw e;
+    } finally {
+        safeDelete(zipPart);
+    }
     await writeMarker(spec);
     return targetDir;
+}
+
+type InFlight = {
+    promise: Promise<File | Directory>;
+    listeners: Set<(p: DownloadProgress) => void>;
+    controller: AbortController;
+    callers: number;
+};
+
+const inFlight = new Map<string, InFlight>();
+
+/**
+ * Makes sure the model is on the device. Callers for the same model share one download.
+ * The download is cancelled when every caller has aborted its signal.
+ */
+export async function ensureModel(
+    spec: ModelSpec,
+    onProgress?: (p: DownloadProgress) => void,
+    signal?: AbortSignal,
+): Promise<File | Directory> {
+    if (await modelIsReady(spec)) return modelLocation(spec);
+
+    let entry = inFlight.get(spec.id);
+    if (!entry) {
+        // Cheap checks first, so nothing is written when they fail.
+        if (!spec.url) throw new Error(`No download URL configured for ${spec.id}`);
+        if (!spec.sha256 && !__DEV__) throw new Error(`No checksum configured for ${spec.id}`);
+        assertDiskSpace(spec);
+
+        const controller = new AbortController();
+        const listeners = new Set<(p: DownloadProgress) => void>();
+        // Register before starting, so no early progress event is missed.
+        if (onProgress) listeners.add(onProgress);
+        const promise = runDownload(spec, (p) => listeners.forEach((l) => l(p)), controller.signal).finally(() => {
+            inFlight.delete(spec.id);
+        });
+        entry = { promise, listeners, controller, callers: 0 };
+        inFlight.set(spec.id, entry);
+    }
+
+    const current = entry;
+    current.callers += 1;
+    if (onProgress) current.listeners.add(onProgress);
+    const onAbort = () => {
+        current.callers -= 1;
+        if (current.callers <= 0) current.controller.abort();
+    };
+    if (signal?.aborted) onAbort();
+    else signal?.addEventListener('abort', onAbort, { once: true });
+
+    try {
+        return await current.promise;
+    } finally {
+        if (onProgress) current.listeners.delete(onProgress);
+        signal?.removeEventListener('abort', onAbort);
+    }
 }
