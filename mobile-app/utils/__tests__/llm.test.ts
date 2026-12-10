@@ -38,6 +38,11 @@ jest.mock('../storage', () => ({
     },
 }));
 
+const MODEL_PATH = '/m.gguf';
+const loadModel = () => loadCompletionModel({ modelPath: MODEL_PATH });
+const mockCompletionContent = (content: string, text?: string) => mockCompletion.mockResolvedValue({ content, text });
+const expectModelNotLoaded = async () => await expect(completeSentence('Der Himmel')).rejects.toThrow('Model not loaded');
+
 const fakeContext = () => ({ completion: mockCompletion, release: mockRelease, stopCompletion: mockStopCompletion });
 
 describe('postProcess', () => {
@@ -141,44 +146,44 @@ describe('llm', () => {
 
     it('shares one load between parallel callers', async () => {
         await Promise.all([
-            loadCompletionModel({ modelPath: '/m.gguf' }),
-            loadCompletionModel({ modelPath: '/m.gguf' }),
-            loadCompletionModel({ modelPath: '/m.gguf' }),
+            loadModel(),
+            loadModel(),
+            loadModel(),
         ]);
-        await loadCompletionModel({ modelPath: '/m.gguf' });
+        await loadModel();
 
         expect(mockInitLlama).toHaveBeenCalledTimes(1);
     });
 
     it('releases only when the last user lets go', async () => {
-        await loadCompletionModel({ modelPath: '/m.gguf' });
-        await loadCompletionModel({ modelPath: '/m.gguf' });
+        await loadModel();
+        await loadModel();
 
         await releaseCompletionModel();
         expect(mockRelease).not.toHaveBeenCalled();
 
         await releaseCompletionModel();
         expect(mockRelease).toHaveBeenCalledTimes(1);
-        await expect(completeSentence('Der Himmel')).rejects.toThrow('Model not loaded');
+        await expectModelNotLoaded();
     });
 
     it('leaves no context when released during a running load', async () => {
-        const loadPromise = loadCompletionModel({ modelPath: '/m.gguf' });
+        const loadPromise = loadModel();
         const releasePromise = releaseCompletionModel();
         await Promise.all([loadPromise, releasePromise]);
 
         expect(mockRelease).toHaveBeenCalledTimes(1);
-        await expect(completeSentence('Der Himmel')).rejects.toThrow('Model not loaded');
+        await expectModelNotLoaded();
     });
 
     it('throws when completing without a loaded model', async () => {
-        await expect(completeSentence('Der Himmel')).rejects.toThrow('Model not loaded');
+        await expectModelNotLoaded();
     });
 
     it('returns the cleaned completion and turns thinking off', async () => {
-        mockCompletion.mockResolvedValue({ content: '<think></think>\n  blau.  ' });
+        mockCompletionContent('<think></think>\n  blau.  ');
 
-        await loadCompletionModel({ modelPath: '/m.gguf' });
+        await loadModel();
         const result = await completeSentence('Der Himmel ist');
 
         expect(result).toBe('blau.');
@@ -186,17 +191,17 @@ describe('llm', () => {
     });
 
     it('falls back to text when content is empty', async () => {
-        mockCompletion.mockResolvedValue({ content: '', text: '  hell. ' });
+        mockCompletionContent('', '  hell. ');
 
-        await loadCompletionModel({ modelPath: '/m.gguf' });
+        await loadModel();
 
         expect(await completeSentence('Der Himmel ist')).toBe('hell.');
     });
 
     it('predicts distinct next words', async () => {
-        mockCompletion.mockResolvedValue({ content: ' Glas, Stück, Glas, Bier' });
+        mockCompletionContent(' Glas, Stück, Glas, Bier');
 
-        await loadCompletionModel({ modelPath: '/m.gguf' });
+        await loadModel();
 
         expect(await predictWords('Ich möchte ein')).toEqual(['Glas', 'Stück', 'Bier']);
         expect(mockCompletion).toHaveBeenCalledWith(
@@ -216,7 +221,7 @@ describe('llm', () => {
     });
 
     it('stopCompletion stops the running job and never throws', async () => {
-        await loadCompletionModel({ modelPath: '/m.gguf' });
+        await loadModel();
         mockStopCompletion.mockRejectedValue(new Error('nothing running'));
 
         await expect(stopCompletion()).resolves.toBeUndefined();
@@ -225,7 +230,7 @@ describe('llm', () => {
 
     describe('crash guard', () => {
         it('clears the flag after a successful load', async () => {
-            await loadCompletionModel({ modelPath: '/m.gguf' });
+            await loadModel();
 
             expect(mockStorage.items.has(CRASH_FLAG_KEY)).toBe(false);
         });
@@ -233,7 +238,7 @@ describe('llm', () => {
         it('clears the flag when initLlama throws a JS error', async () => {
             mockInitLlama.mockRejectedValueOnce(new Error('bad file'));
 
-            await expect(loadCompletionModel({ modelPath: '/m.gguf' })).rejects.toThrow('bad file');
+            await expect(loadModel()).rejects.toThrow('bad file');
             expect(mockStorage.items.has(CRASH_FLAG_KEY)).toBe(false);
         });
 
@@ -244,7 +249,7 @@ describe('llm', () => {
                 return fakeContext();
             });
 
-            await loadCompletionModel({ modelPath: '/m.gguf' });
+            await loadModel();
 
             expect(flagDuringInit).toBe('1');
         });
@@ -252,11 +257,11 @@ describe('llm', () => {
         it('skips loading when a flag is left over, until it is reset', async () => {
             mockStorage.items.set(CRASH_FLAG_KEY, '1');
 
-            await expect(loadCompletionModel({ modelPath: '/m.gguf' })).rejects.toThrow(CRASH_GUARD_MESSAGE);
+            await expect(loadModel()).rejects.toThrow(CRASH_GUARD_MESSAGE);
             expect(mockInitLlama).not.toHaveBeenCalled();
 
             await resetCrashGuard();
-            await loadCompletionModel({ modelPath: '/m.gguf' });
+            await loadModel();
             expect(mockInitLlama).toHaveBeenCalledTimes(1);
         });
     });
