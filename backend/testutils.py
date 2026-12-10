@@ -109,6 +109,7 @@ def prepare_schema() -> None:
             await conn.execute("CREATE SCHEMA IF NOT EXISTS auth")
             await conn.execute("CREATE TABLE auth.users (id uuid PRIMARY KEY)")
         await conn.execute("DROP TABLE IF EXISTS " + ", ".join(f"public.{t}" for t in USER_TABLES))
+        await conn.execute("DROP TYPE IF EXISTS public.model_status_value CASCADE")
         for migration in MIGRATIONS:
             await conn.execute(migration.read_text())
         await _add_test_users(conn)

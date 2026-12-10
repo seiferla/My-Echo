@@ -1,9 +1,11 @@
 -- One model download status per user. Deleting a user in auth.users deletes their row (CASCADE).
 
+create type public.model_status_value as enum ('pending', 'ready', 'failed');
+
 create table public.model_status (
     user_id    uuid   not null primary key references auth.users (id) on delete cascade,
-    vosk_de    text   not null default 'pending' check (vosk_de in ('pending', 'ready', 'failed')),
-    qwen3      text   not null default 'pending' check (qwen3 in ('pending', 'ready', 'failed')),
+    vosk_de    public.model_status_value not null default 'pending',
+    qwen3      public.model_status_value not null default 'pending',
     updated_at bigint not null
 );
 

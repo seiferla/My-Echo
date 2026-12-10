@@ -54,8 +54,8 @@ export default function SpikeRepliesScreen() {
                 disabled={!ready || busy || !stt.transcript.trim()}
             />
 
-            {replies.map((reply, i) => (
-                <View key={i} style={styles.tile}>
+            {replies.map((reply) => (
+                <View key={reply} style={styles.tile}>
                     <Text style={styles.tileText}>{reply}</Text>
                 </View>
             ))}
