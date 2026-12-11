@@ -1,12 +1,28 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { completeSentence, loadCompletionModel, releaseCompletionModel } from '../utils/llm';
+import {
+    completeSentence,
+    loadCompletionModel,
+    predictWords as predictWordsRaw,
+    releaseCompletionModel,
+    resetCrashGuard,
+    stopCompletion,
+} from '../utils/llm';
 
 export type PredictionStatus = 'idle' | 'loading' | 'ready' | 'error';
+
+type Job = {
+    id: number;
+    run: () => Promise<unknown>;
+    resolve: (value: never) => void;
+};
 
 export function usePrediction(modelPath: string) {
     const [status, setStatus] = useState<PredictionStatus>('idle');
     const [error, setError] = useState<string | null>(null);
-    const busyRef = useRef(false);
+    const [attempt, setAttempt] = useState(0);
+    const latestIdRef = useRef(0);
+    const pendingRef = useRef<Job | null>(null);
+    const runningRef = useRef(false);
 
     useEffect(() => {
         if (!modelPath) {
@@ -28,22 +44,72 @@ export function usePrediction(modelPath: string) {
             });
         return () => {
             alive = false;
+            // Nobody is waiting for the open request anymore.
+            pendingRef.current?.resolve(null as never);
+            pendingRef.current = null;
             void releaseCompletionModel();
         };
-    }, [modelPath]);
+    }, [modelPath, attempt]);
 
-    const predict = useCallback(async (prefix: string): Promise<string | null> => {
-        const trimmed = prefix.trim();
-        if (!trimmed || busyRef.current) return null;
-        busyRef.current = true;
+    // Latest wins: only the newest request is kept. A running job is asked to stop,
+    // its (partial) result is dropped, and the newest request runs next.
+    const pump = useCallback(async () => {
+        runningRef.current = true;
+        // Recursive helper: one job per call, then the next pending (newest) job.
+        const runNext = async (): Promise<void> => {
+            const job = pendingRef.current;
+            if (!job) return;
+            pendingRef.current = null;
+            try {
+                const value = await job.run();
+                job.resolve((job.id === latestIdRef.current ? value : null) as never);
+            } catch {
+                job.resolve(null as never);
+            }
+            return runNext();
+        };
         try {
-            return await completeSentence(trimmed);
-        } catch {
-            return null;
+            await runNext();
         } finally {
-            busyRef.current = false;
+            runningRef.current = false;
         }
     }, []);
 
-    return { status, error, predict };
+    const enqueue = useCallback(
+        <T,>(run: () => Promise<T>): Promise<T | null> =>
+            new Promise<T | null>((resolve) => {
+                latestIdRef.current += 1;
+                pendingRef.current?.resolve(null as never);
+                pendingRef.current = { id: latestIdRef.current, run, resolve: resolve as (value: never) => void };
+                if (runningRef.current) void stopCompletion();
+                else void pump();
+            }),
+        [pump],
+    );
+
+    const predict = useCallback(
+        async (prefix: string): Promise<string | null> => {
+            const trimmed = prefix.trim();
+            if (!trimmed) return null;
+            return enqueue(() => completeSentence(trimmed));
+        },
+        [enqueue],
+    );
+
+    const predictWords = useCallback(
+        async (prefix: string, n = 3): Promise<string[] | null> => {
+            const trimmed = prefix.trim();
+            if (!trimmed) return null;
+            return enqueue(() => predictWordsRaw(trimmed, n));
+        },
+        [enqueue],
+    );
+
+    // Clears the crash guard and tries to load the model again.
+    const reset = useCallback(async () => {
+        await resetCrashGuard();
+        setAttempt((a) => a + 1);
+    }, []);
+
+    return { status, error, predict, predictWords, reset };
 }

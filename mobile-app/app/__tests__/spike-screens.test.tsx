@@ -3,7 +3,7 @@ import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import SpikePredictScreen from '../spike-predict';
 import SpikeSttScreen from '../spike-stt';
 
-const mockRetry = jest.fn();
+const mockStart = jest.fn();
 const mockPredict = jest.fn<(prefix: string) => Promise<string | null>>();
 const mockStartListening = jest.fn<() => Promise<void>>();
 const mockStopListening = jest.fn();
@@ -21,7 +21,9 @@ jest.mock('../../hooks/useModelDownload', () => ({
         progress: mockDownloadState.progress,
         error: mockDownloadState.error,
         uri: mockDownloadState.uri,
-        retry: () => mockRetry(),
+        start: () => mockStart(),
+        cancel: jest.fn(),
+        retry: () => mockStart(),
     }),
 }));
 
@@ -29,6 +31,8 @@ jest.mock('../../hooks/usePrediction', () => ({
     usePrediction: () => ({
         status: 'ready',
         error: null,
+        reset: jest.fn(),
+        predictWords: jest.fn(),
         predict: (prefix: string) => mockPredict(prefix),
     }),
 }));
@@ -82,6 +86,16 @@ describe('spike screens', () => {
         await waitFor(() => expect(mockStartListening).toHaveBeenCalled());
     });
 
+    it('starts the download only when the user asks for it', async () => {
+        mockDownloadState.status = 'idle';
+
+        const { getByText } = await render(<SpikePredictScreen />);
+        expect(mockStart).not.toHaveBeenCalled();
+        await fireEvent.press(getByText('Modell herunterladen'));
+
+        expect(mockStart).toHaveBeenCalledTimes(1);
+    });
+
     it('shows and triggers retry on download error', async () => {
         mockDownloadState.status = 'error';
         mockDownloadState.error = 'boom';
@@ -89,10 +103,10 @@ describe('spike screens', () => {
         const predictScreen = await render(<SpikePredictScreen />);
         expect(predictScreen.getByText('Erneut versuchen')).toBeTruthy();
         await fireEvent.press(predictScreen.getByText('Erneut versuchen'));
-        expect(mockRetry).toHaveBeenCalled();
+        expect(mockStart).toHaveBeenCalled();
 
         const sttScreen = await render(<SpikeSttScreen />);
         await fireEvent.press(sttScreen.getByText('Erneut versuchen'));
-        expect(mockRetry).toHaveBeenCalledTimes(2);
+        expect(mockStart).toHaveBeenCalledTimes(2);
     });
 });

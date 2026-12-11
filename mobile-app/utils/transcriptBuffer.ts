@@ -24,6 +24,10 @@ export class TranscriptBuffer {
         this.segments = this.segments.filter((s) => s.at >= cutoff);
     }
 
+    clear(): void {
+        this.segments = [];
+    }
+
     text(now: number = Date.now()): string {
         this.prune(now);
         return this.segments.map((s) => s.text).join(' ');

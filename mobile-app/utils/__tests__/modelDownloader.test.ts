@@ -6,6 +6,7 @@ const mockState = {
     fileExists: false,
     dirExists: false,
     fileSize: 0,
+    freeSpace: 10_000_000_000,
 };
 const mockDownloadFileAsync = jest.fn<(...args: unknown[]) => Promise<void>>();
 const mockUnzipSync = jest.fn<(data: Uint8Array) => Record<string, Uint8Array>>();
@@ -13,6 +14,7 @@ const mockDigest = jest.fn<(algorithm: string) => Promise<string>>();
 const mockWrite = jest.fn<(content: unknown) => Promise<void>>();
 const mockCreate = jest.fn();
 const mockDelete = jest.fn();
+const mockMove = jest.fn();
 const mockText = jest.fn<() => Promise<string>>();
 const mockBytes = jest.fn<() => Promise<Uint8Array>>();
 
@@ -36,6 +38,9 @@ jest.mock('expo-file-system', () => {
             delete: () => {
                 mockDelete();
             },
+            move: (...args: unknown[]) => {
+                mockMove(...args);
+            },
             text: () => mockText(),
             bytes: () => mockBytes(),
         };
@@ -51,6 +56,12 @@ jest.mock('expo-file-system', () => {
             create: (options?: unknown) => {
                 mockCreate(options);
             },
+            delete: () => {
+                mockDelete();
+            },
+            move: (...args: unknown[]) => {
+                mockMove(...args);
+            },
         };
     }
     return {
@@ -58,13 +69,23 @@ jest.mock('expo-file-system', () => {
             downloadFileAsync: (...args: unknown[]) => mockDownloadFileAsync(...args),
         }),
         Directory: FakeDirectory,
-        Paths: { document: {}, cache: {} },
+        Paths: {
+            document: {},
+            cache: {},
+            get availableDiskSpace(): number {
+                return mockState.freeSpace;
+            },
+        },
     };
 });
 
-jest.mock('fflate', () => ({
-    unzipSync: (data: Uint8Array) => mockUnzipSync(data),
-}));
+jest.mock(
+    'fflate',
+    () => ({
+        unzipSync: (data: Uint8Array) => mockUnzipSync(data),
+    }),
+    { virtual: true },
+);
 
 function spec(overrides: Partial<ModelSpec> = {}): ModelSpec {
     return {
@@ -109,6 +130,7 @@ describe('ensureModel', () => {
         mockState.fileExists = false;
         mockState.dirExists = false;
         mockState.fileSize = 100;
+        mockState.freeSpace = 10_000_000_000;
         mockDownloadFileAsync.mockResolvedValue(undefined);
         mockUnzipSync.mockReturnValue({});
         mockDigest.mockResolvedValue('abc123');
@@ -126,20 +148,87 @@ describe('ensureModel', () => {
         expect(mockDownloadFileAsync).not.toHaveBeenCalled();
     });
 
-    it('downloads a file and writes the marker', async () => {
+    it('downloads to a .part file, verifies it and moves it into place', async () => {
         const result = await ensureModel(spec());
 
         expect(mockDownloadFileAsync).toHaveBeenCalledTimes(1);
+        expect(mockMove).toHaveBeenCalledTimes(1);
         expect(mockDigest).toHaveBeenCalledWith('SHA-256');
         expect(mockWrite).toHaveBeenCalledWith('abc123');
         expect(result.uri).toBe('file:///models/file');
     });
 
-    it('deletes the file and throws on a checksum mismatch', async () => {
+    it('leaves nothing behind on a checksum mismatch', async () => {
         mockDigest.mockResolvedValue('wrong');
 
         await expect(ensureModel(spec())).rejects.toThrow('Integrity check failed');
         expect(mockDelete).toHaveBeenCalled();
+        expect(mockMove).not.toHaveBeenCalled();
+        expect(mockWrite).not.toHaveBeenCalled();
+    });
+
+    it('fails early when there is not enough free disk space', async () => {
+        mockState.freeSpace = 100;
+
+        await expect(ensureModel(spec({ sizeBytes: 1_000_000 }))).rejects.toThrow('Not enough free storage');
+        expect(mockDownloadFileAsync).not.toHaveBeenCalled();
+    });
+
+    it('refuses an empty checksum outside of development', async () => {
+        const globals = globalThis as unknown as { __DEV__: boolean };
+        globals.__DEV__ = false;
+        try {
+            await expect(ensureModel(spec({ sha256: '' }))).rejects.toThrow('No checksum');
+            expect(mockDownloadFileAsync).not.toHaveBeenCalled();
+        } finally {
+            globals.__DEV__ = true;
+        }
+    });
+
+    it('shares one download between parallel callers', async () => {
+        let finish: () => void = () => {};
+        mockDownloadFileAsync.mockImplementation(() => new Promise<void>((resolve) => (finish = () => resolve())));
+        const onProgressA = jest.fn();
+
+        const a = ensureModel(spec(), onProgressA);
+        const b = ensureModel(spec());
+        await new Promise<void>((resolve) => setImmediate(() => resolve()));
+        finish();
+        await Promise.all([a, b]);
+
+        expect(mockDownloadFileAsync).toHaveBeenCalledTimes(1);
+    });
+
+    it('cancels the download when the signal is aborted and cleans up', async () => {
+        mockDownloadFileAsync.mockImplementation(
+            (_url, _dest, options) =>
+                new Promise<void>((_resolve, reject) => {
+                    const signal = (options as { signal: AbortSignal }).signal;
+                    signal.addEventListener('abort', () => {
+                        const error = new Error('aborted');
+                        error.name = 'AbortError';
+                        reject(error);
+                    });
+                }),
+        );
+        const controller = new AbortController();
+
+        const promise = ensureModel(spec(), undefined, controller.signal);
+        await new Promise<void>((resolve) => setImmediate(() => resolve()));
+        controller.abort();
+
+        await expect(promise).rejects.toThrow('aborted');
+        expect(mockDelete).toHaveBeenCalled();
+        expect(mockMove).not.toHaveBeenCalled();
+    });
+
+    it('starts a new download after a failed one', async () => {
+        mockDownloadFileAsync.mockRejectedValueOnce(new Error('network'));
+
+        await expect(ensureModel(spec())).rejects.toThrow('network');
+        await ensureModel(spec());
+
+        expect(mockDownloadFileAsync).toHaveBeenCalledTimes(2);
     });
 
     it('reports download progress', async () => {
@@ -152,6 +241,17 @@ describe('ensureModel', () => {
         await ensureModel(spec(), onProgress);
 
         expect(onProgress).toHaveBeenCalledWith({ receivedBytes: 50, totalBytes: 100 });
+    });
+
+    it('removes the partial directory when extraction fails', async () => {
+        mockUnzipSync.mockImplementation(() => {
+            throw new Error('bad zip');
+        });
+
+        await expect(ensureModel(spec({ kind: 'archive', fileName: 'model-dir' }))).rejects.toThrow('bad zip');
+        expect(mockDelete).toHaveBeenCalled();
+        expect(mockMove).not.toHaveBeenCalled();
+        expect(mockWrite).not.toHaveBeenCalled();
     });
 
     it('extracts an archive and writes the marker', async () => {

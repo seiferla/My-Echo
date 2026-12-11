@@ -5,11 +5,17 @@ import { usePrediction } from '../usePrediction';
 const mockLoadCompletionModel = jest.fn<() => Promise<void>>();
 const mockCompleteSentence = jest.fn<(prefix: string) => Promise<string>>();
 const mockReleaseCompletionModel = jest.fn<() => Promise<void>>();
+const mockPredictWords = jest.fn<(prefix: string, n?: number) => Promise<string[]>>();
+const mockStopCompletion = jest.fn<() => Promise<void>>();
+const mockResetCrashGuard = jest.fn<() => Promise<void>>();
 
 jest.mock('../../utils/llm', () => ({
     loadCompletionModel: () => mockLoadCompletionModel(),
     completeSentence: (prefix: string) => mockCompleteSentence(prefix),
     releaseCompletionModel: () => mockReleaseCompletionModel(),
+    predictWords: (prefix: string, n?: number) => mockPredictWords(prefix, n),
+    stopCompletion: () => mockStopCompletion(),
+    resetCrashGuard: () => mockResetCrashGuard(),
 }));
 
 describe('usePrediction', () => {
@@ -17,6 +23,9 @@ describe('usePrediction', () => {
         mockLoadCompletionModel.mockResolvedValue(undefined);
         mockCompleteSentence.mockResolvedValue('blau.');
         mockReleaseCompletionModel.mockResolvedValue(undefined);
+        mockPredictWords.mockResolvedValue(['Glas']);
+        mockStopCompletion.mockResolvedValue(undefined);
+        mockResetCrashGuard.mockResolvedValue(undefined);
     });
 
     afterEach(() => {
@@ -93,5 +102,64 @@ describe('usePrediction', () => {
         });
 
         expect(completion).toBeNull();
+    });
+
+    it('predicts words', async () => {
+        const { result } = await renderHook(() => usePrediction('/models/qwen.gguf'));
+        await waitFor(() => expect(result.current.status).toBe('ready'));
+
+        let words: string[] | null = null;
+        await act(async () => {
+            words = await result.current.predictWords('Ich möchte ein');
+        });
+
+        expect(words).toEqual(['Glas']);
+        expect(mockPredictWords).toHaveBeenCalledWith('Ich möchte ein', 3);
+    });
+
+    it('latest wins: the last prefix always gets a result, older ones are dropped', async () => {
+        const { result } = await renderHook(() => usePrediction('/models/qwen.gguf'));
+        await waitFor(() => expect(result.current.status).toBe('ready'));
+
+        const resolvers: Array<(w: string[]) => void> = [];
+        mockPredictWords.mockImplementation(() => new Promise<string[]>((resolve) => resolvers.push(resolve)));
+
+        let first: Promise<string[] | null> = Promise.resolve(null);
+        let second: Promise<string[] | null> = Promise.resolve(null);
+        let third: Promise<string[] | null> = Promise.resolve(null);
+        await act(async () => {
+            first = result.current.predictWords('a');
+            second = result.current.predictWords('ab');
+            third = result.current.predictWords('abc');
+        });
+
+        // Only the first job started, the running job was asked to stop.
+        expect(mockPredictWords).toHaveBeenCalledTimes(1);
+        expect(mockStopCompletion).toHaveBeenCalled();
+
+        await act(async () => {
+            resolvers[0](['stale']);
+        });
+        await waitFor(() => expect(mockPredictWords).toHaveBeenCalledTimes(2));
+        expect(mockPredictWords).toHaveBeenLastCalledWith('abc', 3);
+        await act(async () => {
+            resolvers[1](['fresh']);
+        });
+
+        expect(await first).toBeNull();
+        expect(await second).toBeNull();
+        expect(await third).toEqual(['fresh']);
+    });
+
+    it('reset clears the crash guard and reloads the model', async () => {
+        const { result } = await renderHook(() => usePrediction('/models/qwen.gguf'));
+        await waitFor(() => expect(result.current.status).toBe('ready'));
+
+        await act(async () => {
+            await result.current.reset();
+        });
+
+        expect(mockResetCrashGuard).toHaveBeenCalled();
+        await waitFor(() => expect(mockLoadCompletionModel).toHaveBeenCalledTimes(2));
     });
 });

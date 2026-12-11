@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Button, StyleSheet, Text, TextInput, View } from 'react-native';
+import { SpikeModelDownload } from '../components/SpikeModelDownload';
 import { useModelDownload } from '../hooks/useModelDownload';
 import { usePrediction } from '../hooks/usePrediction';
 import { MODEL_SPECS } from '../utils/modelConfig';
@@ -18,11 +19,7 @@ export default function SpikePredictScreen() {
     return (
         <View style={styles.container}>
             <Text style={styles.title}>Spike: Wortvorhersage (Qwen3)</Text>
-            <Text>Modell: {download.status} {Math.round(download.progress * 100)}%</Text>
-            {download.error ? <Text style={styles.error}>{download.error}</Text> : null}
-            {download.status === 'error' ? (
-                <Button title="Erneut versuchen" onPress={() => void download.retry()} />
-            ) : null}
+            <SpikeModelDownload download={download} />
             <TextInput
                 style={styles.input}
                 placeholder="Satzanfang"

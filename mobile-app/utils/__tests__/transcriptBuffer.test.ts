@@ -55,4 +55,13 @@ describe('TranscriptBuffer', () => {
         buffer.prune();
         expect(buffer.size).toBe(0);
     });
+
+    it('clear() removes all segments', () => {
+        const buffer = new TranscriptBuffer();
+        buffer.push('Hallo', 1000);
+
+        buffer.clear();
+
+        expect(buffer.size).toBe(0);
+    });
 });
