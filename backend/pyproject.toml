@@ -5,7 +5,7 @@ description = "myEcho backend: thin proxy for TTS, chats and auth"
 requires-python = ">=3.14"
 dependencies = [
     "httpx~=0.29.0",
-    "uvicorn>=0.54,<0.56",
+    "uvicorn>=0.54,<0.57",
     "fastapi~=0.165.0",
     "prometheus-fastapi-instrumentator~=8.1.0",
     "asyncpg~=0.32.0",
