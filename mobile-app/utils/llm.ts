@@ -29,11 +29,38 @@ let refCount = 0;
  * Cleans the raw model output: removes Qwen3 thinking blocks (also an unclosed one),
  * trims, and drops the prefix if the model repeated it.
  */
+/** Removes <think>...</think> blocks, an unclosed <think> tail and a dangling leading "...</think>". */
+function stripThinking(text: string): string {
+    let result = '';
+    let rest = text;
+    for (;;) {
+        const start = rest.indexOf('<think>');
+        if (start === -1) break;
+        result += rest.slice(0, start);
+        const end = rest.indexOf('</think>', start + 7);
+        if (end === -1) {
+            rest = '';
+            break;
+        }
+        rest = rest.slice(end + 8);
+    }
+    result += rest;
+    const lastClose = result.lastIndexOf('</think>');
+    return lastClose === -1 ? result : result.slice(lastClose + 8);
+}
+
+function trimNonAlphanumeric(word: string): string {
+    const isWordChar = (ch: string) => /[\p{L}\p{N}]/u.test(ch);
+    const chars = Array.from(word);
+    let start = 0;
+    let end = chars.length;
+    while (start < end && !isWordChar(chars[start])) start++;
+    while (end > start && !isWordChar(chars[end - 1])) end--;
+    return chars.slice(start, end).join('');
+}
+
 export function postProcess(text: string, prefix: string): string {
-    let result = text.replace(/<think>[\s\S]*?<\/think>/g, '');
-    result = result.replace(/<think>[\s\S]*$/, '');
-    result = result.replace(/^[\s\S]*<\/think>/, '');
-    result = result.trim();
+    let result = stripThinking(text).trim();
 
     const cleanPrefix = prefix.trim();
     if (cleanPrefix && result.toLowerCase().startsWith(cleanPrefix.toLowerCase())) {
@@ -79,10 +106,8 @@ export function parseWords(text: string, n = 3): string[] {
     const seen = new Set<string>();
     const words: string[] = [];
     for (const part of firstLine.split(',')) {
-        const word = part
-            .trim()
-            .split(/\s+/)[0]
-            ?.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+        const first = part.trim().split(/\s+/)[0];
+        const word = first === undefined ? undefined : trimNonAlphanumeric(first);
         if (!word || word.length > 30) continue;
         const key = word.toLowerCase();
         if (seen.has(key)) continue;
@@ -122,11 +147,9 @@ async function initContext(config: CompletionConfig): Promise<void> {
 export function loadCompletionModel(config: CompletionConfig): Promise<void> {
     refCount += 1;
     if (context) return Promise.resolve();
-    if (!loading) {
-        loading = initContext(config).finally(() => {
-            loading = null;
-        });
-    }
+    loading ??= initContext(config).finally(() => {
+        loading = null;
+    });
     return loading;
 }
 

@@ -46,28 +46,15 @@ const expectModelNotLoaded = async () => await expect(completeSentence('Der Himm
 const fakeContext = () => ({ completion: mockCompletion, release: mockRelease, stopCompletion: mockStopCompletion });
 
 describe('postProcess', () => {
-    it('trims the text', () => {
-        expect(postProcess('  blau.  ', 'Der Himmel ist')).toBe('blau.');
-    });
-
-    it('removes a closed think block', () => {
-        expect(postProcess('<think>\nhmm\n</think>\n\nblau.', 'x')).toBe('blau.');
-    });
-
-    it('removes an unclosed think block', () => {
-        expect(postProcess('blau. <think>ich denke noch', 'x')).toBe('blau.');
-    });
-
-    it('removes a repeated prefix', () => {
-        expect(postProcess('Der Himmel ist blau.', 'Der Himmel ist')).toBe('blau.');
-    });
-
-    it('keeps text that does not start with the prefix', () => {
-        expect(postProcess('blau.', 'Der Himmel ist')).toBe('blau.');
-    });
-
-    it('returns an empty string for empty input', () => {
-        expect(postProcess('', 'abc')).toBe('');
+    it.each([
+        ['trims the text', '  blau.  ', 'Der Himmel ist', 'blau.'],
+        ['removes a closed think block', '<think>\nhmm\n</think>\n\nblau.', 'x', 'blau.'],
+        ['removes an unclosed think block', 'blau. <think>ich denke noch', 'x', 'blau.'],
+        ['removes a repeated prefix', 'Der Himmel ist blau.', 'Der Himmel ist', 'blau.'],
+        ['keeps text that does not start with the prefix', 'blau.', 'Der Himmel ist', 'blau.'],
+        ['returns an empty string for empty input', '', 'abc', ''],
+    ])('%s', (_name, input, prefix, expected) => {
+        expect(postProcess(input, prefix)).toBe(expected);
     });
 });
 
@@ -97,24 +84,14 @@ describe('buildWordPrompt / parseWords', () => {
         expect(heard.startsWith('wort')).toBe(true);
     });
 
-    it('parses up to 3 distinct words', () => {
-        expect(parseWords(' Glas, Stück, glas, Bier, Wein')).toEqual(['Glas', 'Stück', 'Bier']);
-    });
-
-    it('uses only the first line and the first token of each entry', () => {
-        expect(parseWords('Kaffee, heißen Tee.\nSatz: Foo')).toEqual(['Kaffee', 'heißen']);
-    });
-
-    it('ignores empty entries, punctuation and think blocks', () => {
-        expect(parseWords('<think>x</think> , "Saft", ,')).toEqual(['Saft']);
-    });
-
-    it('respects n', () => {
-        expect(parseWords('a, b, c', 2)).toEqual(['a', 'b']);
-    });
-
-    it('returns an empty list for empty text', () => {
-        expect(parseWords('')).toEqual([]);
+    it.each([
+        ['parses up to 3 distinct words', ' Glas, Stück, glas, Bier, Wein', undefined, ['Glas', 'Stück', 'Bier']],
+        ['uses only the first line and the first token of each entry', 'Kaffee, heißen Tee.\nSatz: Foo', undefined, ['Kaffee', 'heißen']],
+        ['ignores empty entries, punctuation and think blocks', '<think>x</think> , "Saft", ,', undefined, ['Saft']],
+        ['respects n', 'a, b, c', 2, ['a', 'b']],
+        ['returns an empty list for empty text', '', undefined, []],
+    ])('%s', (_name, input, n, expected) => {
+        expect(parseWords(input, n)).toEqual(expected);
     });
 });
 
@@ -180,22 +157,24 @@ describe('llm', () => {
         await expectModelNotLoaded();
     });
 
-    it('returns the cleaned completion and turns thinking off', async () => {
-        mockCompletionContent('<think></think>\n  blau.  ');
+    it.each([
+        ['returns the cleaned completion', '<think></think>\n  blau.  ', undefined, 'blau.'],
+        ['falls back to text when content is empty', '', '  hell. ', 'hell.'],
+    ])('%s', async (_name, content, text, expected) => {
+        mockCompletionContent(content, text);
 
         await loadModel();
-        const result = await completeSentence('Der Himmel ist');
 
-        expect(result).toBe('blau.');
-        expect(mockCompletion).toHaveBeenCalledWith(expect.objectContaining({ enable_thinking: false }));
+        expect(await completeSentence('Der Himmel ist')).toBe(expected);
     });
 
-    it('falls back to text when content is empty', async () => {
-        mockCompletionContent('', '  hell. ');
+    it('turns thinking off', async () => {
+        mockCompletionContent('blau.');
 
         await loadModel();
+        await completeSentence('Der Himmel ist');
 
-        expect(await completeSentence('Der Himmel ist')).toBe('hell.');
+        expect(mockCompletion).toHaveBeenCalledWith(expect.objectContaining({ enable_thinking: false }));
     });
 
     it('predicts distinct next words', async () => {

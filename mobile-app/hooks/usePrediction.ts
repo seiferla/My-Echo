@@ -55,17 +55,21 @@ export function usePrediction(modelPath: string) {
     // its (partial) result is dropped, and the newest request runs next.
     const pump = useCallback(async () => {
         runningRef.current = true;
-        try {
-            while (pendingRef.current) {
-                const job = pendingRef.current;
-                pendingRef.current = null;
-                try {
-                    const value = await job.run();
-                    job.resolve((job.id === latestIdRef.current ? value : null) as never);
-                } catch {
-                    job.resolve(null as never);
-                }
+        // Recursive helper: one job per call, then the next pending (newest) job.
+        const runNext = async (): Promise<void> => {
+            const job = pendingRef.current;
+            if (!job) return;
+            pendingRef.current = null;
+            try {
+                const value = await job.run();
+                job.resolve((job.id === latestIdRef.current ? value : null) as never);
+            } catch {
+                job.resolve(null as never);
             }
+            return runNext();
+        };
+        try {
+            await runNext();
         } finally {
             runningRef.current = false;
         }
