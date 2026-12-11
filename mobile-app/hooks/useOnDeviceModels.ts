@@ -80,7 +80,9 @@ export function useOnDeviceModels(enabled = true): OnDeviceModels {
         try {
             do {
                 rerunRef.current = false;
-                for (const key of ORDER) {
+                // Sequential on purpose: one model after the other (promise chain).
+                await ORDER.reduce<Promise<void>>(async (previous, key) => {
+                    await previous;
                     if (!aliveRef.current) return;
                     try {
                         await syncOne(key, MODEL_SPECS[key]);
@@ -88,7 +90,7 @@ export function useOnDeviceModels(enabled = true): OnDeviceModels {
                         console.warn(`${TAG} Check of ${key} failed: ${e instanceof Error ? e.message : String(e)}`);
                         setOne(key, 'missing');
                     }
-                }
+                }, Promise.resolve());
             } while (rerunRef.current && aliveRef.current);
         } finally {
             runningRef.current = false;

@@ -159,7 +159,7 @@ describe('useOnDeviceModels', () => {
             networkListener?.(CELLULAR);
         });
 
-        expect(mockGetNetworkState.mock.calls.length).toBe(calls);
+        expect(mockGetNetworkState.mock.calls).toHaveLength(calls);
     });
 
     it('runs one more round when a sync is requested while one is running', async () => {
