@@ -54,9 +54,18 @@ function safeDelete(entry: File | Directory): void {
 // An archive needs the zip plus the extracted files at the same time.
 const DISK_FACTOR = { file: 1.2, archive: 2.5 } as const;
 
+function neededDiskSpace(spec: ModelSpec): number {
+    return spec.sizeBytes ? Math.ceil(spec.sizeBytes * DISK_FACTOR[spec.kind]) : 0;
+}
+
+/** True if there is enough free storage for the model (also when its size is unknown). */
+export function hasEnoughDiskSpace(spec: ModelSpec): boolean {
+    return Paths.availableDiskSpace >= neededDiskSpace(spec);
+}
+
 function assertDiskSpace(spec: ModelSpec): void {
     if (!spec.sizeBytes) return;
-    const needed = Math.ceil(spec.sizeBytes * DISK_FACTOR[spec.kind]);
+    const needed = neededDiskSpace(spec);
     if (Paths.availableDiskSpace < needed) {
         const neededMb = Math.ceil(needed / 1_000_000);
         throw new Error(`Not enough free storage. About ${neededMb} MB are needed for ${spec.id}.`);

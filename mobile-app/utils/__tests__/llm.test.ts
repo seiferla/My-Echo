@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import { createFakeStorage } from '../../test/fakeStorage';
 import {
     buildWordPrompt,
+    normalizeContext,
     completeSentence,
     CRASH_FLAG_KEY,
     CRASH_GUARD_MESSAGE,
@@ -61,6 +62,26 @@ describe('buildWordPrompt / parseWords', () => {
     it('ends the prompt with the trimmed prefix and an open word list', () => {
         const prompt = buildWordPrompt('  Ich möchte ein ');
         expect(prompt.endsWith('Satz: Ich möchte ein\nWörter:')).toBe(true);
+    });
+
+    it('is unchanged without context or with blank context', () => {
+        const base = buildWordPrompt('Ich möchte');
+        expect(buildWordPrompt('Ich möchte', '')).toBe(base);
+        expect(buildWordPrompt('Ich möchte', '   ')).toBe(base);
+        expect(base).not.toContain('Gesprächspartner');
+    });
+
+    it('adds the heard text just before the sentence', () => {
+        const prompt = buildWordPrompt('Ich möchte', '  Was  möchtest du\ntrinken? ');
+        expect(prompt.endsWith('Gesprächspartner sagte: Was möchtest du trinken?\nSatz: Ich möchte\nWörter:')).toBe(true);
+    });
+
+    it('keeps only the last 200 characters of long context, at a word start', () => {
+        const long = Array.from({ length: 100 }, (_, i) => `wort${i}`).join(' ');
+        const heard = normalizeContext(long);
+        expect(heard.length).toBeLessThanOrEqual(200);
+        expect(long.endsWith(heard)).toBe(true);
+        expect(heard.startsWith('wort')).toBe(true);
     });
 
     it.each([
@@ -164,6 +185,17 @@ describe('llm', () => {
         expect(await predictWords('Ich möchte ein')).toEqual(['Glas', 'Stück', 'Bier']);
         expect(mockCompletion).toHaveBeenCalledWith(
             expect.objectContaining({ prompt: expect.stringContaining('Satz: Ich möchte ein') }),
+        );
+    });
+
+    it('puts the context into the word prompt', async () => {
+        mockCompletion.mockResolvedValue({ content: 'Kaffee' });
+
+        await loadCompletionModel({ modelPath: '/m.gguf' });
+        await predictWords('Ich möchte', 3, 'Was möchtest du trinken?');
+
+        expect(mockCompletion).toHaveBeenCalledWith(
+            expect.objectContaining({ prompt: expect.stringContaining('Gesprächspartner sagte: Was möchtest du trinken?') }),
         );
     });
 

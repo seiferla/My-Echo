@@ -4,6 +4,7 @@ import { Stack } from 'expo-router';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from '../context/AuthContext';
 import { CloudStatusProvider } from '../context/CloudStatusContext';
+import { OnDeviceModelsProvider } from '../context/OnDeviceModelsContext';
 import { PhrasesProvider } from '../context/PhrasesContext';
 import { configureAudioSession } from '../utils/audioPlayer';
 
@@ -46,7 +47,9 @@ function RootStack() {
 function UserScope({ children }: Readonly<{ children: React.ReactNode }>) {
   const { session } = useAuth();
   return (
-    <PhrasesProvider key={session?.user.id ?? 'signed-out'}>{children}</PhrasesProvider>
+    <OnDeviceModelsProvider enabled={!!session}>
+      <PhrasesProvider key={session?.user.id ?? 'signed-out'}>{children}</PhrasesProvider>
+    </OnDeviceModelsProvider>
   );
 }
 

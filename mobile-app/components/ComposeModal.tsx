@@ -5,12 +5,16 @@ import {
     ScrollViewInstance,
     TouchableOpacity,
     TextInput,
+    Text,
     StyleSheet,
     KeyboardAvoidingView,
     Platform,
     Modal,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useOnDeviceModelsContext } from '../context/OnDeviceModelsContext';
+import { usePrediction } from '../hooks/usePrediction';
+import { appendWord, useWordSuggestions } from '../hooks/useWordSuggestions';
 import { Send, X, Save, Check, Zap, Leaf } from 'lucide-react-native';
 
 interface ComposeModalProps {
@@ -42,6 +46,10 @@ export function ComposeModal({
 }: Readonly<ComposeModalProps>) {
     const composeScrollRef = useRef<ScrollViewInstance>(null);
     const isEmpty = !value.trim();
+    // The model is only loaded while the modal is open. Without it there are no chips.
+    const { qwen3Path, transcript } = useOnDeviceModelsContext();
+    const { status: predictionStatus, predictWords } = usePrediction(visible && qwen3Path ? qwen3Path : '');
+    const suggestions = useWordSuggestions(value, predictionStatus === 'ready', predictWords, transcript);
 
     return (
         <Modal
@@ -128,6 +136,21 @@ export function ComposeModal({
                         scrollEnabled={false}
                     />
                 </ScrollView>
+                {suggestions.length > 0 && (
+                    <View style={styles.chipRow}>
+                        {suggestions.map((word) => (
+                            <TouchableOpacity
+                                key={word}
+                                style={styles.chip}
+                                onPress={() => onChangeText(appendWord(value, word))}
+                                accessibilityRole="button"
+                                accessibilityLabel={`Wort ${word} einfügen`}
+                            >
+                                <Text style={styles.chipText}>{word}</Text>
+                            </TouchableOpacity>
+                        ))}
+                    </View>
+                )}
                 </KeyboardAvoidingView>
             </SafeAreaView>
         </Modal>
@@ -161,6 +184,26 @@ const styles = StyleSheet.create({
     },
     composeScroll: {
         flex: 1,
+    },
+    chipRow: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 10,
+        paddingHorizontal: 20,
+        paddingVertical: 12,
+        borderTopWidth: 1,
+        borderTopColor: '#e5e7eb',
+    },
+    chip: {
+        paddingHorizontal: 18,
+        paddingVertical: 10,
+        borderRadius: 24,
+        backgroundColor: '#e0f2fe',
+    },
+    chipText: {
+        fontSize: 24,
+        color: '#0369a1',
+        fontWeight: '500',
     },
     modalInput: {
         minHeight: 200,

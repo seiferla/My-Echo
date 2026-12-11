@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { ensureModel, modelIsReady, verifyIntegrity } from '../modelDownloader';
+import { ensureModel, hasEnoughDiskSpace, modelIsReady, verifyIntegrity } from '../modelDownloader';
 import type { ModelSpec } from '../modelConfig';
 
 const mockState = {
@@ -284,5 +284,30 @@ describe('modelIsReady', () => {
     it('is true when the marker matches', async () => {
         mockState.fileExists = true;
         await expect(modelIsReady(spec())).resolves.toBe(true);
+    });
+});
+
+describe('hasEnoughDiskSpace', () => {
+    afterEach(() => {
+        mockState.freeSpace = 10_000_000_000;
+    });
+
+    it('is true when the size is unknown', () => {
+        mockState.freeSpace = 0;
+        expect(hasEnoughDiskSpace(spec({ sizeBytes: undefined }))).toBe(true);
+    });
+
+    it('needs 1.2x the size for a file', () => {
+        mockState.freeSpace = 119;
+        expect(hasEnoughDiskSpace(spec({ sizeBytes: 100 }))).toBe(false);
+        mockState.freeSpace = 120;
+        expect(hasEnoughDiskSpace(spec({ sizeBytes: 100 }))).toBe(true);
+    });
+
+    it('needs 2.5x the size for an archive', () => {
+        mockState.freeSpace = 249;
+        expect(hasEnoughDiskSpace(spec({ kind: 'archive', sizeBytes: 100 }))).toBe(false);
+        mockState.freeSpace = 250;
+        expect(hasEnoughDiskSpace(spec({ kind: 'archive', sizeBytes: 100 }))).toBe(true);
     });
 });

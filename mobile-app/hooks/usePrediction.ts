@@ -97,10 +97,10 @@ export function usePrediction(modelPath: string) {
     );
 
     const predictWords = useCallback(
-        async (prefix: string, n = 3): Promise<string[] | null> => {
+        async (prefix: string, n = 3, context?: string): Promise<string[] | null> => {
             const trimmed = prefix.trim();
             if (!trimmed) return null;
-            return enqueue(() => predictWordsRaw(trimmed, n));
+            return enqueue(() => predictWordsRaw(trimmed, n, context));
         },
         [enqueue],
     );
