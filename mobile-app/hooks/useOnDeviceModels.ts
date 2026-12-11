@@ -77,21 +77,27 @@ export function useOnDeviceModels(enabled = true): OnDeviceModels {
             return;
         }
         runningRef.current = true;
+        // Sequential on purpose: one model after the other (promise chain).
+        const runPass = () => {
+            rerunRef.current = false;
+            return ORDER.reduce<Promise<void>>(async (previous, key) => {
+                await previous;
+                if (!aliveRef.current) return;
+                try {
+                    await syncOne(key, MODEL_SPECS[key]);
+                } catch (e) {
+                    console.warn(`${TAG} Check of ${key} failed: ${e instanceof Error ? e.message : String(e)}`);
+                    setOne(key, 'missing');
+                }
+            }, Promise.resolve());
+        };
+        // A sync request during a pass causes one more pass.
+        const runUntilStable = async (): Promise<void> => {
+            await runPass();
+            if (rerunRef.current && aliveRef.current) await runUntilStable();
+        };
         try {
-            do {
-                rerunRef.current = false;
-                // Sequential on purpose: one model after the other (promise chain).
-                await ORDER.reduce<Promise<void>>(async (previous, key) => {
-                    await previous;
-                    if (!aliveRef.current) return;
-                    try {
-                        await syncOne(key, MODEL_SPECS[key]);
-                    } catch (e) {
-                        console.warn(`${TAG} Check of ${key} failed: ${e instanceof Error ? e.message : String(e)}`);
-                        setOne(key, 'missing');
-                    }
-                }, Promise.resolve());
-            } while (rerunRef.current && aliveRef.current);
+            await runUntilStable();
         } finally {
             runningRef.current = false;
         }
