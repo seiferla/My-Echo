@@ -272,7 +272,10 @@ async def get_chats(user_id: CurrentUser):
     return await list_chats(user_id)
 
 
-@app.put("/chats/{chat_id}")
+@app.put(
+    "/chats/{chat_id}",
+    responses={400: {"description": "chat_id in URL and body do not match"}},
+)
 async def put_chat(chat_id: str, chat: ChatModel, user_id: CurrentUser):
     """Creates the chat or replaces it completely."""
     if chat.id != chat_id:
@@ -281,7 +284,10 @@ async def put_chat(chat_id: str, chat: ChatModel, user_id: CurrentUser):
     return {"status": "ok"}
 
 
-@app.delete("/chats/{chat_id}")
+@app.delete(
+    "/chats/{chat_id}",
+    responses={404: {"description": "Chat not found"}},
+)
 async def remove_chat(chat_id: str, user_id: CurrentUser):
     deleted = await delete_chat(user_id, chat_id)
     if not deleted:
@@ -307,7 +313,10 @@ async def get_stats_tts(user_id: CurrentUser):
     return await get_tts_stats(user_id)
 
 
-@app.post("/stats/tts")
+@app.post(
+    "/stats/tts",
+    responses={413: {"description": "Too many days in the request"}},
+)
 async def post_stats_tts(stats: dict[DayKey, TtsDayStatModel], user_id: CurrentUser):
     """Per field the larger value wins, so the numbers never go down."""
     if len(stats) > MAX_STAT_DAYS:
@@ -332,7 +341,15 @@ async def get_voice(user_id: CurrentUser):
     return await get_user_voice(user_id)
 
 
-@app.post("/voice", response_model=VoiceModel)
+@app.post(
+    "/voice",
+    response_model=VoiceModel,
+    responses={
+        400: {"description": "Consent, voice name or voice sample is missing"},
+        413: {"description": "Voice sample is too large"},
+        502: {"description": "Mistral voice creation failed"},
+    },
+)
 async def upload_voice(
     user_id: CurrentUser,
     file: Annotated[UploadFile, File(...)],
@@ -374,7 +391,10 @@ async def upload_voice(
     return await get_user_voice(user_id)
 
 
-@app.delete("/voice")
+@app.delete(
+    "/voice",
+    responses={404: {"description": "No voice stored"}},
+)
 async def remove_voice(user_id: CurrentUser):
     """Deletes the user's cloned voice at Mistral and removes the stored id."""
     voice = await get_user_voice(user_id)
@@ -389,7 +409,10 @@ async def remove_voice(user_id: CurrentUser):
     return {"status": "deleted"}
 
 
-@app.delete("/account")
+@app.delete(
+    "/account",
+    responses={502: {"description": "Supabase user deletion failed"}},
+)
 async def delete_account(user_id: CurrentUser):
     """Deletes the user's account (Supabase Auth) and their cloned voice at Mistral."""
     voice = await get_user_voice(user_id)
