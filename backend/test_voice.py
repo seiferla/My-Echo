@@ -180,7 +180,7 @@ class _ReplaceVoiceTestCase(_VoiceTestCase):
         self.calls.clear()
         self.delete_voice.reset_mock()
 
-    def record_store_calls(self):
+    def _record_store_calls(self):
         real_set_user_voice = main.set_user_voice
 
         async def recording(*args):
@@ -189,7 +189,7 @@ class _ReplaceVoiceTestCase(_VoiceTestCase):
 
         self._start("main.set_user_voice", recording)
 
-    def stored_voice_id(self):
+    def _stored_voice_id(self):
         return self.client.get("/voice").json()["voiceId"]
 
 
@@ -201,7 +201,7 @@ class TestUploadFailsWhileUserHasAVoice(_ReplaceVoiceTestCase):
         r = self._upload(name="Second")
 
         self.assertEqual(r.status_code, 502)
-        self.assertEqual(self.stored_voice_id(), "voice-1")
+        self.assertEqual(self._stored_voice_id(), "voice-1")
 
     def test_does_not_delete_the_old_voice_at_mistral(self):
         self.given_stored_voice("voice-1")
@@ -221,13 +221,13 @@ class TestUploadReplacesTheVoice(_ReplaceVoiceTestCase):
 
         self.assertEqual(r.status_code, 200, r.text)
         self.assertEqual(r.json()["voiceId"], "voice-2")
-        self.assertEqual(self.stored_voice_id(), "voice-2")
+        self.assertEqual(self._stored_voice_id(), "voice-2")
         self.delete_voice.assert_awaited_once_with("voice-1")
 
     def test_deletes_the_old_voice_after_the_new_one_is_created_and_stored(self):
         self.given_stored_voice("voice-1")
         self.new_voice_id = "voice-2"
-        self.record_store_calls()
+        self._record_store_calls()
 
         self._upload(name="Second")
 
@@ -244,7 +244,7 @@ class TestDeletingTheOldVoiceFails(_ReplaceVoiceTestCase):
             r = self._upload(name="Second")
 
         self.assertEqual(r.status_code, 200, r.text)
-        self.assertEqual(self.stored_voice_id(), "voice-2")
+        self.assertEqual(self._stored_voice_id(), "voice-2")
         self.assertIn("could not delete old voice voice-1", "\n".join(logs.output))
 
 
@@ -255,7 +255,7 @@ class TestFirstUpload(_ReplaceVoiceTestCase):
         r = self._upload()
 
         self.assertEqual(r.status_code, 200, r.text)
-        self.assertEqual(self.stored_voice_id(), "voice-1")
+        self.assertEqual(self._stored_voice_id(), "voice-1")
         self.delete_voice.assert_not_awaited()
 
 
@@ -267,7 +267,7 @@ class TestUploadReturnsTheSameVoiceId(_ReplaceVoiceTestCase):
         r = self._upload(name="Second")
 
         self.assertEqual(r.status_code, 200, r.text)
-        self.assertEqual(self.stored_voice_id(), "voice-1")
+        self.assertEqual(self._stored_voice_id(), "voice-1")
         self.delete_voice.assert_not_awaited()
 
 

@@ -74,7 +74,7 @@ function hash64(str: string): string {
     let h1 = 0x811c9dc5;
     let h2 = 0xdeadbeef;
     for (let i = 0; i < str.length; i++) {
-        const c = str.charCodeAt(i);
+        const c = str.codePointAt(i) ?? 0;
         h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0;
         h2 = Math.imul(h2 ^ c, 0x811c9dc5) >>> 0;
     }

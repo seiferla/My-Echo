@@ -30,7 +30,7 @@ class _ChatTestCase(unittest.TestCase):
         """Acts as a signed-in user (normally the id comes from the token)."""
         main.app.dependency_overrides[current_user] = lambda: user_id
 
-    def sign_out(self):
+    def _sign_out(self):
         main.app.dependency_overrides.pop(current_user, None)
 
     def setUp(self):
@@ -101,7 +101,7 @@ class TestChatsEndpoints(_ChatTestCase):
         self.assertEqual(self.client.get("/chats").json(), [])
 
     def test_without_token_is_401(self):
-        self.sign_out()
+        self._sign_out()
         self.assertEqual(self.client.get("/chats").status_code, 401)
         self.assertEqual(self.client.put("/chats/c1", json=self._chat()).status_code, 401)
         self.assertEqual(self.client.delete("/chats/c1").status_code, 401)
@@ -176,7 +176,7 @@ class TestPhrases(_ChatTestCase):
         self.assertEqual(self.client.put("/phrases", json=store).status_code, 422)
 
     def test_without_token_is_401(self):
-        self.sign_out()
+        self._sign_out()
         self.assertEqual(self.client.get("/phrases").status_code, 401)
         self.assertEqual(self.client.put("/phrases", json=_phrase_store()).status_code, 401)
 
@@ -244,7 +244,7 @@ class TestTtsStats(_ChatTestCase):
         self.assertEqual(self.client.post("/stats/tts", json=days).status_code, 413)
 
     def test_without_token_is_401(self):
-        self.sign_out()
+        self._sign_out()
         self.assertEqual(self.client.get("/stats/tts").status_code, 401)
         self.assertEqual(self._post(requests=1).status_code, 401)
 
@@ -353,7 +353,7 @@ class TestAuthorizationMatrix(_ChatTestCase):
                 if actor == "other":
                     self.as_user(USER_B)
                 else:
-                    self.sign_out()
+                    self._sign_out()
                 r = self.client.request(method, path, json=self._body(body))
 
                 if actor == "none":

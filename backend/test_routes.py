@@ -87,5 +87,26 @@ class TestMetricsToken(unittest.TestCase):
         self.assertIn("# HELP", r.text)
 
 
+class TestOpenApiDocumentsErrorResponses(unittest.TestCase):
+    """The extra error responses (responses=...) of the routes show up in the OpenAPI schema."""
+
+    def test_documented_error_status_codes(self):
+        # openapi_url is None, but app.openapi() still builds the schema.
+        paths = main.app.openapi()["paths"]
+        for path, method, codes in [
+            ("/chats/{chat_id}", "put", ["400"]),
+            ("/chats/{chat_id}", "delete", ["404"]),
+            ("/stats/tts", "post", ["413"]),
+            ("/voice", "post", ["400", "413", "502"]),
+            ("/voice", "delete", ["404"]),
+            ("/account", "delete", ["502"]),
+        ]:
+            for code in codes:
+                with self.subTest(route=f"{method.upper()} {path}", status=code):
+                    responses = paths[path][method]["responses"]
+                    self.assertIn(code, responses)
+                    self.assertTrue(responses[code]["description"])
+
+
 if __name__ == "__main__":
     unittest.main()

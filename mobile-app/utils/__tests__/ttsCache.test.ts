@@ -319,3 +319,41 @@ describe('web', () => {
         expect(mockCtl.downloads).toEqual([]);
     });
 });
+
+describe('cache key with characters outside the BMP', () => {
+    // hash64 is private, so the key is checked through the cache file name of downloadAndCache.
+    const fileName = (uri: string) => uri.split('/').pop();
+
+    it('gives the same key for the same text with an emoji', async () => {
+        const cache = loadCache();
+        const first = await cache.downloadAndCache('Hallo \u{1F600}', 'u');
+        const second = await cache.downloadAndCache('Hallo \u{1F600}', 'u');
+
+        expect(second).toBe(first);
+        expect(await cache.getCachedUri('Hallo \u{1F600}')).toBe(first);
+        expect((await cache.getCacheStats()).entries).toBe(1);
+    });
+
+    it('gives different keys for different emoji', async () => {
+        const cache = loadCache();
+        const smile = await cache.downloadAndCache('Hallo \u{1F600}', 'u');
+        const grin = await cache.downloadAndCache('Hallo \u{1F601}', 'u');
+        const plain = await cache.downloadAndCache('Hallo', 'u');
+
+        expect(new Set([smile, grin, plain]).size).toBe(3);
+        expect((await cache.getCacheStats()).entries).toBe(3);
+        expect(await cache.getCachedUri('Hallo \u{1F601}')).toBe(grin);
+    });
+
+    it('keeps ASCII and umlaut texts apart and working', async () => {
+        const cache = loadCache();
+        const ascii = await cache.downloadAndCache('Hallo Welt', 'u');
+        const umlaut = await cache.downloadAndCache('Hallo Wält \u00e4\u00f6\u00fc\u00df', 'u');
+
+        expect(fileName(ascii)).toMatch(/^[0-9a-f]{16}\.mp3$/);
+        expect(fileName(umlaut)).toMatch(/^[0-9a-f]{16}\.mp3$/);
+        expect(ascii).not.toBe(umlaut);
+        expect(await cache.getCachedUri('Hallo Welt')).toBe(ascii);
+        expect(await cache.getCachedUri('Hallo Wält \u00e4\u00f6\u00fc\u00df')).toBe(umlaut);
+    });
+});

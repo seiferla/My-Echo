@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useCloudStatus } from './CloudStatusContext';
 import {
     Phrase,
@@ -159,26 +159,26 @@ export function PhrasesProvider({ children }: Readonly<{ children: React.ReactNo
         );
     };
 
-    return (
-        <PhrasesContext.Provider
-            value={{
-                phrases,
-                settings,
-                ready,
-                visiblePhrases,
-                addPhrase,
-                updatePhrase,
-                deletePhrase,
-                movePhrase,
-                reorderPhrases,
-                setVisibleCount,
-                setInstantEnabled,
-                recordUse,
-            }}
-        >
-            {children}
-        </PhrasesContext.Provider>
+    // The actions only read phrases and settings, so add new state they read to these deps.
+    const value = useMemo(
+        () => ({
+            phrases,
+            settings,
+            ready,
+            visiblePhrases,
+            addPhrase,
+            updatePhrase,
+            deletePhrase,
+            movePhrase,
+            reorderPhrases,
+            setVisibleCount,
+            setInstantEnabled,
+            recordUse,
+        }),
+        [phrases, settings, ready]
     );
+
+    return <PhrasesContext.Provider value={value}>{children}</PhrasesContext.Provider>;
 }
 
 export function usePhrases() {
