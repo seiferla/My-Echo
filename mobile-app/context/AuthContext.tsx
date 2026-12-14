@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import type { AuthError, Session } from '@supabase/supabase-js';
 import { supabase } from '../utils/supabase';
@@ -112,11 +112,10 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
         return null;
     };
 
-    return (
-        <AuthContext.Provider value={{ session, isLoading, signIn, signOut, deleteAccount }}>
-            {children}
-        </AuthContext.Provider>
-    );
+    // The actions only use module-level supabase and stable state setters.
+    const value = useMemo(() => ({ session, isLoading, signIn, signOut, deleteAccount }), [session, isLoading]);
+
+    return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {

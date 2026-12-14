@@ -360,3 +360,29 @@ describe('deleteAccount', () => {
         expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('Local sign-out failed: storage error'));
     });
 });
+
+describe('context value identity', () => {
+    it('keeps the same value object when the provider re-renders with unchanged state', async () => {
+        const { result, rerender } = await renderReady();
+        const before = result.current;
+
+        await rerender({});
+
+        expect(result.current).toBe(before);
+    });
+
+    it('creates a new value with the new session when the session changes', async () => {
+        const { result } = await renderReady();
+        const before = result.current;
+
+        await act(async () => mockAuthStateCallback!('SIGNED_IN', fakeSession('u2')));
+
+        expect(result.current).not.toBe(before);
+        expect(result.current.session?.user.id).toBe('u2');
+        // The actions of the new value still work (no stale closure).
+        await act(async () => {
+            await result.current.signOut();
+        });
+        expect(mockAuth.signOut).toHaveBeenCalledTimes(1);
+    });
+});

@@ -559,4 +559,33 @@ describe('PhrasesContext', () => {
             expect(texts(result.current.phrases)).toEqual(['A', 'B']);
         });
     });
+
+    describe('context value identity', () => {
+        it('keeps the same value object when the provider re-renders with unchanged state', async () => {
+            const { result, rerender } = await renderPhrases(store([phrase('Ja')]));
+            const before = result.current;
+
+            await rerender({});
+
+            expect(result.current).toBe(before);
+        });
+
+        it('creates a new value after a phrase is added, and the new actions see the new phrase', async () => {
+            const { result } = await renderPhrases(store([phrase('Ja')]));
+            const before = result.current;
+
+            await act(async () => {
+                result.current.addPhrase('Nein');
+            });
+
+            expect(result.current).not.toBe(before);
+            expect(texts(result.current.phrases)).toEqual(['Ja', 'Nein']);
+
+            // An action of the new value works on the new list (no stale closure).
+            await act(async () => {
+                result.current.deletePhrase('id-Ja');
+            });
+            expect(texts(result.current.phrases)).toEqual(['Nein']);
+        });
+    });
 });
