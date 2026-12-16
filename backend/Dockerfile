@@ -13,7 +13,7 @@ COPY pyproject.toml uv.lock ./
 RUN uv sync --locked --no-dev --no-install-project --no-cache
 
 # Only the app modules: no tests, no .env, no local files.
-COPY auth.py db.py emotion_tags.py main.py mistral_tts.py mock_tts.py schemas.py ./
+COPY auth.py db.py emotion_tags.py main.py mistral_tts.py mock_tts.py schemas.py tracing.py ./
 
 RUN useradd -m -u 1000 appuser
 USER appuser

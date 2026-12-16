@@ -18,6 +18,7 @@ from slowapi.errors import RateLimitExceeded
 
 import mistral_tts
 import mock_tts
+from tracing import setup_tracing
 from emotion_tags import apply_emotion_tags
 from auth import CurrentUser, current_user, delete_supabase_user, require_metrics_token
 from db import (
@@ -68,6 +69,8 @@ app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None
 Instrumentator().instrument(app).expose(
     app, include_in_schema=False, dependencies=[Depends(require_metrics_token)]
 )
+# Optional traces for Jaeger. Does nothing unless OTEL_EXPORTER_OTLP_ENDPOINT is set.
+setup_tracing(app)
 
 
 def rate_limit_key(request: Request) -> str:

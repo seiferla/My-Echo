@@ -9,6 +9,9 @@ services:
     expose:
       - "4444"
     env_file: .env
+    environment:
+      # Traces go to Jaeger (see jaeger/config.yaml). Set the value empty in .env to turn tracing off.
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT-http://jaeger:4318}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:4444/health', timeout=2)"]
       interval: 30s
@@ -47,6 +50,18 @@ services:
     volumes:
       - ./gatus/config.yaml:/config/config.yaml:ro
       - gatus_data:/data
+
+  # Request traces (waterfall view). Open it through an SSH tunnel, see README "Traces".
+  jaeger:
+    image: jaegertracing/jaeger:2.23.0
+    container_name: myecho-jaeger
+    restart: unless-stopped
+    command: ["--config", "/etc/jaeger/config.yaml"]
+    mem_limit: 512m # traces are in memory; keeps the TTS backend safe on the small VM
+    ports:
+      - "127.0.0.1:16686:16686" # web UI only on the server itself (SSH tunnel), never public
+    volumes:
+      - ./jaeger/config.yaml:/etc/jaeger/config.yaml:ro
 
 volumes:
   caddy_data:
