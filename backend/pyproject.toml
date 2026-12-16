@@ -13,12 +13,17 @@ dependencies = [
     "pyjwt[crypto]~=2.15.1",
     "slowapi~=0.1.10",
     "python-multipart~=0.0.34",
+    "opentelemetry-sdk>=1.46.1",
+    "opentelemetry-exporter-otlp-proto-http>=1.46.1",
+    "opentelemetry-instrumentation-fastapi>=0.67b1",
+    "opentelemetry-instrumentation-httpx>=0.67b1",
 ]
 
 [dependency-groups]
 dev = [
     "pytest",
     "pytest-cov~=7.1.0",
+    "pyyaml>=6.0.5",
 ]
 # Only needed to run the load test (see loadtest/README.md)
 loadtest = [

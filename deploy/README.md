@@ -63,6 +63,21 @@ docker compose logs caddy --tail 50
 | Caddy certificate error | DNS does not point to the server, or port 80 blocked |
 | `permission denied ... docker.sock` | not logged in again after `setup.sh` |
 
+## Traces (Jaeger)
+
+Every request gets a trace: a timeline with its steps (e.g. the call to Mistral). Traces stay in memory
+(max 5000, lost on restart). **No message text** is recorded: the query string is removed (`backend/tracing.py`,
+tested in `test_tracing.py`). `/health` and `/metrics` are not traced.
+
+The UI listens only on the server (`127.0.0.1:16686`). Open it through an SSH tunnel:
+
+```bash
+ssh -L 16686:localhost:16686 <user>@<server>      # then open http://localhost:16686
+```
+
+In the UI choose service `myecho-backend` and click *Find Traces*. To turn it off, set
+`OTEL_EXPORTER_OTLP_ENDPOINT=` (empty) in `.env` and run `./deploy.sh`.
+
 ## Monitoring + alerts
 
 Two parts, both free:
