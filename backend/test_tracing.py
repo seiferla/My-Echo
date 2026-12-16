@@ -1,5 +1,6 @@
 """Tracing is off by default and never records the message text (G8)."""
 import json
+import os
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -195,17 +196,14 @@ class TestSetupSwitch(unittest.TestCase):
             self.assertFalse(tracing.setup_tracing(app))
         self.assertEqual(len(app.user_middleware), before)
 
-    def test_main_app_imports_without_otel_env(self):
-        import importlib
-        import sys
+    def test_main_app_is_not_instrumented_without_otel_env(self):
+        # Do not reload main here: other tests patch "main.<name>" by string, and a second
+        # copy of the module in sys.modules would make those patches miss the real app.
+        import main
 
-        with patch.dict("os.environ", {}, clear=True):
-            sys.modules.pop("main", None)
-            try:
-                mod = importlib.import_module("main")
-            finally:
-                sys.modules.pop("main", None)
-        self.assertIsInstance(mod.app, FastAPI)
+        self.assertIs(main.setup_tracing, tracing.setup_tracing)
+        if not os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT"):
+            self.assertFalse(getattr(main.app, "_is_instrumented_by_opentelemetry", False))
 
 
 class _OkHandler(BaseHTTPRequestHandler):
