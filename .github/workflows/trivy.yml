@@ -1,0 +1,76 @@
+name: Trivy security scan
+
+# Finds known vulnerabilities (CVEs) in our dependencies and Docker image.
+#
+# Goal: do not wait for Dependabot. Trivy uses its own vulnerability database,
+# which updates several times a day.
+# - Pull request / push to main: checks every change.
+# - Daily schedule: new CVEs appear WITHOUT any code change, so main is
+#   scanned again every morning.
+#
+# Scope:
+# - Job "filesystem": lockfiles (package-lock.json in root and mobile-app,
+#   backend/uv.lock).
+# - Job "image": the backend Docker image (base image + installed packages).
+# NOT covered: the Node.js version from actions/setup-node. It is not in a
+# lockfile. Watch Node.js security releases separately.
+#
+# Fails only for HIGH / CRITICAL findings that already have a fix.
+# A finding without a fix cannot be solved by us, so it would only create noise.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 5 * * *" # every day, 05:17 UTC
+  workflow_dispatch:
+
+# Only one run per branch at a time; cancel older runs.
+concurrency:
+  group: trivy-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  filesystem:
+    name: Dependencies (lockfiles)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Scan lockfiles
+        # Pinned to a commit (v0.36.0): a moving tag could be replaced
+        # by someone else and would then run in our pipeline.
+        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          skip-dirs: .claude,node_modules,.venv
+          format: table
+          exit-code: "1"
+
+  image:
+    name: Backend Docker image
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Build backend image
+        run: docker build -t myecho-backend:scan backend
+
+      - name: Scan backend image
+        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8
+        with:
+          image-ref: myecho-backend:scan
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          format: table
+          exit-code: "1"
