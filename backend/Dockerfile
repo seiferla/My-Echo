@@ -2,6 +2,10 @@ FROM python:3.15-slim
 
 WORKDIR /app
 
+# Security: install Debian fixes that are newer than the base image (Trivy).
+RUN apt-get update && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
+
 # Install uv package manager
 COPY --from=ghcr.io/astral-sh/uv:0.13.1 /uv /uvx /bin/
 
