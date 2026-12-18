@@ -1,0 +1,21 @@
+# Request-spike alerts. The thresholds are a first guess: tune them after a week of real traffic.
+groups:
+  - name: myecho-traffic
+    rules:
+      - alert: RequestSpike
+        # All requests per second, averaged over 5 minutes.
+        expr: sum(rate(http_requests_total[5m])) > 5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Traffic spike: more than 5 requests/s for 5 minutes"
+
+      - alert: TtsRequestSpike
+        # /stream/tts costs money per call, so it gets its own, tighter rule.
+        expr: sum(rate(http_requests_total{handler="/stream/tts"}[5m])) > 1
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "TTS spike: more than 1 TTS request/s for 5 minutes"

@@ -1,0 +1,30 @@
+# Prometheus for the myEcho backend. Separate from deploy/docker-compose.yml.
+# Start on the server (after deploy/monitoring/secrets/metrics_token exists):
+#   docker compose -f deploy/monitoring/docker-compose.yml up -d
+services:
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    container_name: myecho-prometheus
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=15d
+    # Only the server itself (SSH tunnel), never public.
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./alerts.yml:/etc/prometheus/alerts.yml:ro
+      - ./secrets/metrics_token:/etc/prometheus/secrets/metrics_token:ro
+      - prometheus_data:/prometheus
+    networks:
+      - app
+
+networks:
+  # The network of deploy/docker-compose.yml (project name "deploy"). Check: docker network ls
+  app:
+    external: true
+    name: deploy_default
+
+volumes:
+  prometheus_data:

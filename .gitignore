@@ -56,3 +56,4 @@ deploy/terraform/.terraform/
 deploy/terraform/*.tfstate*
 deploy/terraform/*.tfvars
 deploy/backups/
+deploy/monitoring/secrets/metrics_token
