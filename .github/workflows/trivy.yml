@@ -77,6 +77,10 @@ jobs:
       - name: Build backend image
         run: docker build -t myecho-backend:scan backend
 
+      - name: "Diagnostic: where is setuptools?"
+        continue-on-error: true
+        run: docker run --rm --entrypoint sh myecho-backend:scan -c 'find / -path /proc -prune -o \( -iname "setuptools*" -o -iname "*70.3.0*" \) -print 2>/dev/null'
+
       - name: Scan backend image
         uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8
         with:
