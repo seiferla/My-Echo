@@ -67,7 +67,29 @@ jobs:
 
       - name: "Diagnostic: where is setuptools?"
         continue-on-error: true
-        run: docker run --rm --entrypoint sh myecho-backend:scan -c 'find / -path /proc -prune -o \( -iname "setuptools*" -o -iname "*70.3.0*" \) -print 2>/dev/null'
+        run: |
+          echo "--- a) grep METADATA/PKG-INFO for Name: setuptools"
+          docker run --rm --entrypoint sh myecho-backend:scan -c 'grep -rIl --include=METADATA --include=PKG-INFO -iE "^Name: setuptools" / 2>/dev/null | head -20'
+          echo "--- b) find METADATA/PKG-INFO with setuptools or 70.3.0 in path"
+          docker run --rm --entrypoint sh myecho-backend:scan -c 'find / -path /proc -prune -o \( -name METADATA -o -name PKG-INFO \) -print 2>/dev/null | grep -iE "setuptools|70\.3\.0" | head -20'
+
+      - name: "Diagnostic: Trivy JSON with file path"
+        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8
+        continue-on-error: true
+        with:
+          image-ref: myecho-backend:scan
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          format: json
+          output: trivy-diag.json
+          exit-code: "0"
+
+      - name: "Diagnostic: print setuptools path"
+        continue-on-error: true
+        run: |
+          jq -r '.Results[]? | select(.Vulnerabilities) | .Vulnerabilities[] | select(.PkgName=="setuptools") | "Target/Path: \(.PkgPath // "none") | \(.PkgName) \(.InstalledVersion)"' trivy-diag.json
+          jq -r '.Results[]? | select(.Vulnerabilities) | "Result target: \(.Target) class: \(.Class) type: \(.Type)"' trivy-diag.json
 
       - name: Scan backend image
         uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8
