@@ -1,11 +1,12 @@
 # Prometheus for the myEcho backend. Separate from deploy/docker-compose.yml.
-# Start on the server (after deploy/monitoring/secrets/metrics_token exists):
-#   docker compose -f deploy/monitoring/docker-compose.yml up -d
+# Start on the server (after deploy/monitoring/secrets/metrics_token exists), from the repo root:
+#   docker compose --env-file deploy/.env -f deploy/monitoring/docker-compose.yml up -d
 services:
   prometheus:
     image: prom/prometheus:v3.5.0
     container_name: myecho-prometheus
     restart: unless-stopped
+    depends_on: [alertmanager]
     command:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.retention.time=15d
@@ -20,6 +21,27 @@ services:
     networks:
       - app
 
+  # Sends firing/resolved alerts to ntfy. Gets only NTFY_TOPIC, not the whole .env.
+  alertmanager:
+    image: prom/alertmanager:v0.35.1
+    container_name: myecho-alertmanager
+    restart: unless-stopped
+    mem_limit: 128m
+    environment:
+      NTFY_TOPIC: ${NTFY_TOPIC:?NTFY_TOPIC missing - start with --env-file deploy/.env}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        printf 'https://ntfy.sh/%s?template=alertmanager&priority=high' "$$NTFY_TOPIC" > /alertmanager/ntfy_url
+        && exec /bin/alertmanager --config.file=/etc/alertmanager/alertmanager.yml --storage.path=/alertmanager
+    ports:
+      - "127.0.0.1:9093:9093"  # UI only via SSH tunnel, never public
+    volumes:
+      - ./alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager_data:/alertmanager
+    networks:
+      - app
+
 networks:
   # The network of deploy/docker-compose.yml (project name "deploy"). Check: docker network ls
   app:
@@ -28,3 +50,4 @@ networks:
 
 volumes:
   prometheus_data:
+  alertmanager_data:

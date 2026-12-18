@@ -80,11 +80,12 @@ In the UI choose service `myecho-backend` and click *Find Traces*. To turn it of
 
 ## Monitoring + alerts
 
-Two parts, both free:
+Three parts, all free:
 
 | Part | Checks | Alarm via |
 |---|---|---|
 | **Gatus** (container `myecho-gatus`, config `gatus/config.yaml`) | public `/health` + TLS certificate, backend direct, Mistral, Supabase | ntfy push |
+| **Prometheus + Alertmanager** (deploy/monitoring/) | request spikes (RequestSpike, TtsRequestSpike) | ntfy push (same topic) |
 | **heartbeat.sh** (cron, every minute) | whole VM down, or `/health` fails | healthchecks.io (e-mail/push) |
 
 Gatus checks every 30 s and alarms after 4 failed checks in a row (~2 min), also for Mistral
@@ -105,6 +106,13 @@ Once:
 3. `./deploy.sh`
 
 Test the alarm: `docker compose stop backend`, wait ~2 min (push arrives), then `docker compose start backend`.
+
+Prometheus + Alertmanager start separately, from the repo root (needs `NTFY_TOPIC` from `deploy/.env`):
+
+```bash
+docker compose --env-file deploy/.env -f deploy/monitoring/docker-compose.yml up -d
+ssh -L 9090:localhost:9090 -L 9093:localhost:9093 <user>@<server>   # Prometheus :9090, Alertmanager :9093
+```
 
 Gatus web UI (not public), from your laptop:
 
