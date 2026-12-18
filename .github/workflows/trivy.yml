@@ -13,11 +13,12 @@ name: Trivy security scan
 #   backend/uv.lock).
 # - Job "image": the backend Docker image (base image + installed packages).
 # - Job "compose-images": every third-party image in deploy/docker-compose.yml
-#   (read from the file, so a new image is scanned automatically).
+#   (read from the file, so a new image is scanned automatically)
+#   (report only, does not fail).
 # - Job "node-pins": Trivy cannot see the Node.js version from setup-node.
 #   This job compares our pinned Node versions with the newest release.
 #
-# Fails only for HIGH / CRITICAL findings that already have a fix.
+# Lockfiles and backend image fail for HIGH / CRITICAL findings that already have a fix.
 # A finding without a fix cannot be solved by us, so it would only create noise.
 # Accepted findings go into .trivyignore (every entry needs an expiry date).
 on:
@@ -31,7 +32,7 @@ on:
 # Only one run per branch at a time; cancel older runs.
 concurrency:
   group: trivy-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -136,7 +137,21 @@ jobs:
           ignore-unfixed: true
           trivyignores: .trivyignore
           format: table
-          exit-code: "1"
+          output: trivy-report.txt
+          # Report only: third-party images, we cannot rebuild them. Fixes arrive when deploy pulls a newer upstream image.
+          exit-code: "0"
+
+      - name: Show findings in job summary
+        if: always()
+        run: |
+          if [ -f trivy-report.txt ]; then
+            {
+              echo "### ${{ matrix.image }}"
+              echo '```'
+              cat trivy-report.txt
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
 
   node-pins:
     name: Node.js version pins

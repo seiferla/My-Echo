@@ -20,7 +20,7 @@ Exit code:
   outside world changed).
 - --strict: exit 1 if a pin is behind (used for the daily scheduled run).
 
-Usage: check-node-pins.py [--strict] [--index FILE]   (--index = offline test)
+Usage: check-node-pins.py [--strict]
 """
 
 import json
@@ -66,12 +66,9 @@ def find_pins() -> list[tuple[str, int, str]]:
     return pins
 
 
-def load_releases(index_file: str | None) -> list[tuple]:
-    if index_file:
-        data = json.loads(Path(index_file).read_text())
-    else:
-        with urllib.request.urlopen(INDEX_URL, timeout=30) as response:
-            data = json.load(response)
+def load_releases() -> list[tuple]:
+    with urllib.request.urlopen(INDEX_URL, timeout=30) as response:
+        data = json.load(response)
     # Stable releases only: alpha / rc versions contain a "-".
     return [to_tuple(r["version"].lstrip("v")) for r in data if "-" not in r["version"]]
 
@@ -79,9 +76,8 @@ def load_releases(index_file: str | None) -> list[tuple]:
 def main() -> int:
     args = sys.argv[1:]
     strict = "--strict" in args
-    index_file = args[args.index("--index") + 1] if "--index" in args else None
 
-    releases = load_releases(index_file)
+    releases = load_releases()
     pins = find_pins()
     if not pins:
         print("No Node.js pins found. Check the search patterns in this script.")
