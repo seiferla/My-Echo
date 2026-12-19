@@ -2,6 +2,10 @@ FROM python:3.15-slim
 
 WORKDIR /app
 
+# Security: install Debian fixes that are newer than the base image (Trivy).
+RUN apt-get update && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
+
 # Install uv package manager
 COPY --from=ghcr.io/astral-sh/uv:0.13.1 /uv /uvx /bin/
 
@@ -10,7 +14,11 @@ ENV PATH="/opt/venv/bin:$PATH"
 
 # Install only runtime dependencies from the lock file (no dev tools)
 COPY pyproject.toml uv.lock ./
-RUN uv sync --locked --no-dev --no-install-project --no-cache
+# Install runtime dependencies, then remove pip from the base image: the app
+# runs from /opt/venv and never uses pip, and pip ships a vendored setuptools
+# 70.3.0 (CVE-2025-47273).
+RUN uv sync --locked --no-dev --no-install-project --no-cache --no-build \
+    && pip uninstall -y pip
 
 # Only the app modules: no tests, no .env, no local files.
 COPY auth.py db.py emotion_tags.py main.py mistral_tts.py mock_tts.py schemas.py tracing.py ./
