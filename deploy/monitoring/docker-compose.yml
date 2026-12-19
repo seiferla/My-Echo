@@ -66,6 +66,29 @@ services:
     networks:
       - app
 
+  # Dashboards (server resources + requests). Reads from Prometheus, stores nothing else.
+  # Open it through an SSH tunnel (port 3000), never public. Login: admin + GRAFANA_ADMIN_PASSWORD.
+  grafana:
+    image: grafana/grafana:12.4.17
+    container_name: myecho-grafana
+    restart: unless-stopped
+    mem_limit: 256m
+    depends_on: [prometheus]
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD missing - set it in deploy/.env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    networks:
+      - app
+
 networks:
   # The network of deploy/docker-compose.yml (project name "deploy"). Check: docker network ls
   app:
@@ -76,3 +99,4 @@ networks:
 volumes:
   prometheus_data:
   alertmanager_data:
+  grafana_data:

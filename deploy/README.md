@@ -81,7 +81,8 @@ In the UI choose service `myecho-backend` and click *Find Traces*. To turn it of
 ## Monitoring + alerts
 
 **Where to look (through the SSH tunnel, see the tunnel line in the monitoring section):**
-- `http://localhost:9090`: Prometheus. Ports 9090 and 9093 are only open on the server.
+- `http://localhost:3000`: Grafana, the dashboards. Login: `admin` and `GRAFANA_ADMIN_PASSWORD` from `deploy/.env`. Open "Dashboards", then "myEcho - server and requests".
+- `http://localhost:9090`: Prometheus (raw queries). Ports 3000, 9090 and 9093 are only open on the server.
 - `http://localhost:9090/targets`: all scrape targets, should be `UP`.
 - `http://localhost:9093`: Alertmanager, active alerts.
 - node-exporter (port 9100) has no public or tunnel port. Prometheus reads it inside Docker.
@@ -91,13 +92,14 @@ In the UI choose service `myecho-backend` and click *Find Traces*. To turn it of
 - RAM used (%): `100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)`
 - Disk used (%): `100 - (node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"} * 100)`
 
-Four parts, all free:
+Five parts, all free:
 
 | Part | Checks | Alarm via |
 |---|---|---|
 | **Gatus** (container `myecho-gatus`, config `gatus/config.yaml`) | public `/health` + TLS certificate, backend direct, Mistral, Supabase | ntfy push |
 | **Prometheus + Alertmanager** (deploy/monitoring/) | request spikes (RequestSpike, TtsRequestSpike) | ntfy push (same topic) |
 | **Prometheus + node-exporter** (deploy/monitoring/) | server CPU, RAM, disk, network (dashboard only, no alarm yet) | — |
+| **Grafana** (deploy/monitoring/) | dashboard "myEcho - server and requests": CPU, RAM, disk, network, requests, errors, latency | — |
 | **heartbeat.sh** (cron, every minute) | whole VM down, or `/health` fails | healthchecks.io (e-mail/push) |
 
 Gatus checks every 30 s and alarms after 4 failed checks in a row (~2 min), also for Mistral
@@ -134,7 +136,7 @@ Then start:
 
 ```bash
 docker compose --env-file deploy/.env -f deploy/monitoring/docker-compose.yml up -d
-ssh -L 9090:localhost:9090 -L 9093:localhost:9093 <user>@<server>   # Prometheus :9090, Alertmanager :9093
+ssh -L 3000:localhost:3000 -L 9090:localhost:9090 -L 9093:localhost:9093 <user>@<server>   # Grafana :3000, Prometheus :9090, Alertmanager :9093
 ```
 
 Test the push path: send a test alert, run ON THE SERVER. The push should arrive on the phone within about 1 minute.
