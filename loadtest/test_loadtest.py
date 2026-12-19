@@ -100,3 +100,19 @@ class TestSummary(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestCountCheck(unittest.TestCase):
+    def test_equal_counts_are_fine(self):
+        self.assertIsNone(summarize.count_check(20, 20, False))
+        self.assertIsNone(summarize.count_check(20, 20, True))
+
+    def test_a_cut_off_put_that_reached_the_database_is_unclear(self):
+        self.assertEqual(summarize.count_check(21, 20, True), "unclear")
+
+    def test_a_message_missing_in_the_database_is_a_violation(self):
+        self.assertEqual(summarize.count_check(19, 20, False), "violation")
+        self.assertEqual(summarize.count_check(19, 20, True), "violation")
+
+    def test_an_extra_message_without_a_cut_off_put_is_a_violation(self):
+        self.assertEqual(summarize.count_check(21, 20, False), "violation")

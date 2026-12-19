@@ -23,6 +23,7 @@ import urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prepare  # noqa: E402
+import summarize  # noqa: E402
 
 
 def read_json(path: str):
@@ -80,11 +81,14 @@ def verify_isolation(run_dir: str, tokens_path: str, port: int) -> dict:
     """Each user reads their chats. They must see only their own chat, only messages with
     their own marker, and exactly as many as they saved (nothing lost, nothing foreign)."""
     violations = []
+    unclear = []  # a PUT was cut off by the end of the run: not a violation, but listed
     tokens = read_json(tokens_path)
     for user in tokens:
         index = user["index"]
         state_path = os.path.join(run_dir, "state", f"user-{index:03d}.json")
-        saved = read_json(state_path)["saved_messages"] if os.path.exists(state_path) else None
+        state = read_json(state_path) if os.path.exists(state_path) else None
+        saved = state["saved_messages"] if state else None
+        in_flight = bool(state and state.get("put_in_flight"))
         request = urllib.request.Request(f"http://127.0.0.1:{port}/chats",
                                          headers={"Authorization": f"Bearer {user['token']}"})
         try:
@@ -101,9 +105,14 @@ def verify_isolation(run_dir: str, tokens_path: str, port: int) -> dict:
         stored = sum(len(c["messages"]) for c in chats)
         if saved is None:
             violations.append(f"user {index}: no saved state from Locust")
-        elif stored != saved:
-            violations.append(f"user {index}: {stored} messages stored, {saved} saved")
-    result = {"users_checked": len(tokens), "violations": violations}
+        else:
+            verdict = summarize.count_check(stored, saved, in_flight)
+            if verdict == "violation":
+                violations.append(f"user {index}: {stored} messages stored, {saved} saved"
+                                  f" (PUT in flight at stop: {in_flight})")
+            elif verdict == "unclear":
+                unclear.append(f"user {index}: {stored} messages stored, {saved} counted, PUT cut off at stop")
+    result = {"users_checked": len(tokens), "violations": violations, "unclear_at_stop": unclear}
     write_json(os.path.join(run_dir, "isolation.json"), result)
     return result
 

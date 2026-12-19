@@ -72,6 +72,7 @@ class AppUser(HttpUser):
         self.chat_id = f"lt-{self.index:03d}"
         self.marker = f"LT{self.index:03d}-"
         self.messages: list[dict] = []
+        self.put_in_flight = False
         self.rounds = 0
         self.load_chats()
 
@@ -79,19 +80,24 @@ class AppUser(HttpUser):
         self.client.get("/chats", headers=self.auth, name="/chats GET")
 
     def save_chat(self, text: str):
-        self.messages.append({
+        message = {
             "id": f"{self.chat_id}-m{len(self.messages)}",
             "role": "user",
             "content": f"{self.marker}{len(self.messages):04d}: {text}",
             "via": "send",
-        })
+        }
+        messages = self.messages + [message]
         chat = {"id": self.chat_id, "title": f"Lasttest {self.index}", "timestamp": int(time.time() * 1000),
-                "pinned": False, "messages": self.messages}
+                "pinned": False, "messages": messages}
+        # If Locust kills this user inside the PUT, this stays True and the state file says so.
+        self.put_in_flight = True
         with self.client.put(f"/chats/{self.chat_id}", json=chat, headers=self.auth,
                              name="/chats PUT", catch_response=True) as r:
-            if r.status_code != 200:
-                self.messages.pop()  # not saved, so the isolation check must not expect it
+            if r.status_code == 200:
+                self.messages = messages  # counted only after the server confirmed it
+            else:
                 r.failure(f"HTTP {r.status_code}")
+        self.put_in_flight = False
 
     def speak(self, text: str):
         events = self.environment.events
@@ -138,4 +144,5 @@ class AppUser(HttpUser):
         if state_dir:
             os.makedirs(state_dir, exist_ok=True)
             with open(os.path.join(state_dir, f"user-{self.index:03d}.json"), "w") as f:
-                json.dump({"index": self.index, "saved_messages": len(self.messages)}, f)
+                json.dump({"index": self.index, "saved_messages": len(self.messages),
+                       "put_in_flight": self.put_in_flight}, f)

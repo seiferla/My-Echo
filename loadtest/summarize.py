@@ -138,3 +138,16 @@ if __name__ == "__main__":
         print(__doc__)
         sys.exit(1)
     sys.exit(main(sys.argv[1]))
+
+
+def count_check(stored: int, saved: int, put_in_flight: bool) -> str | None:
+    """Compares the messages in the database with the ones the client counted as saved.
+
+    Returns None if they match, "unclear" if a PUT was cut off by the end of the run and
+    the database holds the message or not (both are possible), otherwise "violation".
+    """
+    if stored == saved:
+        return None
+    if put_in_flight and stored == saved + 1:
+        return "unclear"
+    return "violation"
