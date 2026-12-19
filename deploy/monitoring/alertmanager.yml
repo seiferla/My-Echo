@@ -1,0 +1,14 @@
+# Alertmanager: gets alerts from Prometheus and sends them to ntfy (same topic as Gatus).
+# ntfy formats the webhook JSON itself (?template=alertmanager), so no bridge is needed.
+route:
+  receiver: ntfy
+  group_by: [alertname]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h   # remind every 4 h while it still fires
+receivers:
+  - name: ntfy
+    webhook_configs:
+      - url_file: /alertmanager/ntfy_url   # written at start from NTFY_TOPIC (docker-compose.yml)
+        send_resolved: true
+        timeout: 10s

@@ -1,0 +1,56 @@
+# Prometheus for the myEcho backend. Separate from deploy/docker-compose.yml.
+# Start on the server (after deploy/monitoring/secrets/metrics_token exists), from the repo root:
+#   docker compose --env-file deploy/.env -f deploy/monitoring/docker-compose.yml up -d
+name: myecho-monitoring
+
+services:
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: myecho-prometheus
+    restart: unless-stopped
+    mem_limit: 512m
+    depends_on: [alertmanager]
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=15d
+    # Only the server itself (SSH tunnel), never public.
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./alerts.yml:/etc/prometheus/alerts.yml:ro
+      - ./secrets/metrics_token:/etc/prometheus/secrets/metrics_token:ro
+      - prometheus_data:/prometheus
+    networks:
+      - app
+
+  # Sends firing/resolved alerts to ntfy. Gets only NTFY_TOPIC, not the whole .env.
+  alertmanager:
+    image: prom/alertmanager:latest
+    container_name: myecho-alertmanager
+    restart: unless-stopped
+    mem_limit: 128m
+    environment:
+      NTFY_TOPIC: ${NTFY_TOPIC:?NTFY_TOPIC missing - start with --env-file deploy/.env}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        printf 'https://ntfy.sh/%s?template=alertmanager&priority=high' "$$NTFY_TOPIC" > /alertmanager/ntfy_url
+        && exec /bin/alertmanager --config.file=/etc/alertmanager/alertmanager.yml --storage.path=/alertmanager --cluster.listen-address=
+    ports:
+      - "127.0.0.1:9093:9093"  # UI only via SSH tunnel, never public
+    volumes:
+      - ./alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager_data:/alertmanager
+    networks:
+      - app
+
+networks:
+  # The network of deploy/docker-compose.yml (project name "deploy"). Check: docker network ls
+  app:
+    external: true
+    name: deploy_default
+
+volumes:
+  prometheus_data:
+  alertmanager_data:

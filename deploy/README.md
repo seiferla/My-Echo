@@ -80,11 +80,12 @@ In the UI choose service `myecho-backend` and click *Find Traces*. To turn it of
 
 ## Monitoring + alerts
 
-Two parts, both free:
+Three parts, all free:
 
 | Part | Checks | Alarm via |
 |---|---|---|
 | **Gatus** (container `myecho-gatus`, config `gatus/config.yaml`) | public `/health` + TLS certificate, backend direct, Mistral, Supabase | ntfy push |
+| **Prometheus + Alertmanager** (deploy/monitoring/) | request spikes (RequestSpike, TtsRequestSpike) | ntfy push (same topic) |
 | **heartbeat.sh** (cron, every minute) | whole VM down, or `/health` fails | healthchecks.io (e-mail/push) |
 
 Gatus checks every 30 s and alarms after 4 failed checks in a row (~2 min), also for Mistral
@@ -105,6 +106,33 @@ Once:
 3. `./deploy.sh`
 
 Test the alarm: `docker compose stop backend`, wait ~2 min (push arrives), then `docker compose start backend`.
+
+Prometheus + Alertmanager start separately, from the repo root (needs `NTFY_TOPIC` from `deploy/.env`).
+
+First create the token file from `deploy/.env` (the value is not printed):
+
+```bash
+install -m 644 /dev/null deploy/monitoring/secrets/metrics_token
+grep '^METRICS_TOKEN=' deploy/.env | cut -d= -f2- > deploy/monitoring/secrets/metrics_token
+```
+
+Prometheus runs as user `nobody`, so the file must be readable (644). It must be a file, not a directory, or Docker creates a directory. The file is git-ignored.
+
+Then start:
+
+```bash
+docker compose --env-file deploy/.env -f deploy/monitoring/docker-compose.yml up -d
+ssh -L 9090:localhost:9090 -L 9093:localhost:9093 <user>@<server>   # Prometheus :9090, Alertmanager :9093
+```
+
+Test the push path: send a test alert, run ON THE SERVER. The push should arrive on the phone within about 1 minute.
+
+```bash
+NOW=$(date -u +%Y-%m-%dT%H:%M:%SZ); END=$(date -u -d '+5 min' +%Y-%m-%dT%H:%M:%SZ)
+curl -s -X POST http://localhost:9093/api/v2/alerts -H 'Content-Type: application/json' -d "[{\"labels\":{\"alertname\":\"TestAlert\",\"severity\":\"warning\"},\"annotations\":{\"summary\":\"Test alert from myEcho\"},\"startsAt\":\"$NOW\",\"endsAt\":\"$END\"}]"
+```
+
+If no push arrives, check `docker logs myecho-alertmanager`; the ntfy template name is not yet confirmed.
 
 Gatus web UI (not public), from your laptop:
 
