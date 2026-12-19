@@ -5,7 +5,7 @@ name: myecho-monitoring
 
 services:
   prometheus:
-    image: prom/prometheus:latest
+    image: prom/prometheus:v3.5.0
     container_name: myecho-prometheus
     restart: unless-stopped
     mem_limit: 512m
@@ -26,7 +26,7 @@ services:
 
   # Sends firing/resolved alerts to ntfy. Gets only NTFY_TOPIC, not the whole .env.
   alertmanager:
-    image: prom/alertmanager:latest
+    image: prom/alertmanager:v0.35.1
     container_name: myecho-alertmanager
     restart: unless-stopped
     mem_limit: 128m
