@@ -13,9 +13,7 @@ services:
     command:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.retention.time=15d
-    # Only the server itself (SSH tunnel), never public.
-    ports:
-      - "127.0.0.1:9090:9090"
+    # No published port: Grafana and Alertmanager reach Prometheus inside the Docker network.
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./alerts.yml:/etc/prometheus/alerts.yml:ro
