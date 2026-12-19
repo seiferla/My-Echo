@@ -17,7 +17,7 @@ COPY pyproject.toml uv.lock ./
 # Install runtime dependencies, then remove pip from the base image: the app
 # runs from /opt/venv and never uses pip, and pip ships a vendored setuptools
 # 70.3.0 (CVE-2025-47273).
-RUN uv sync --locked --no-dev --no-install-project --no-cache \
+RUN uv sync --locked --no-dev --no-install-project --no-cache --no-build \
     && pip uninstall -y pip
 
 # Only the app modules: no tests, no .env, no local files.
