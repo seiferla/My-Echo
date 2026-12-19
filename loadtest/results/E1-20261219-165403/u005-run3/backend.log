@@ -1,0 +1,386 @@
+INFO:     Started server process [7133]
+INFO:     Waiting for application startup.
+WARNING:myecho.tts:TTS_PROVIDER=mock: there is NO real speech. For load tests only.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:4455 (Press CTRL+C to quit)
+INFO:     127.0.0.1:51921 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51923 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51923 - "PUT /chats/lt-001 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51923 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=45, bytes=47955
+INFO:     127.0.0.1:51935 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51935 - "PUT /chats/lt-002 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51935 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=48, bytes=51291
+INFO:     127.0.0.1:51946 - "PUT /chats/lt-001 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51946 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=147, bytes=156792
+INFO:     127.0.0.1:51946 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51950 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51950 - "PUT /chats/lt-003 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51950 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=51, bytes=54627
+INFO:     127.0.0.1:51953 - "PUT /chats/lt-002 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51953 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=109, bytes=116343
+INFO:     127.0.0.1:51953 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51957 - "PUT /chats/lt-001 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51957 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=5, bytes=8340
+INFO:     127.0.0.1:51966 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51966 - "PUT /chats/lt-004 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51966 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=17, bytes=18348
+INFO:     127.0.0.1:51970 - "PUT /chats/lt-003 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51970 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=69, bytes=73809
+INFO:     127.0.0.1:51970 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51974 - "PUT /chats/lt-001 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51974 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=6, bytes=8340
+INFO:     127.0.0.1:51974 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51976 - "PUT /chats/lt-002 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51977 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51976 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51977 - "PUT /chats/lt-005 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51977 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51978 - "PUT /chats/lt-004 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51978 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=5, bytes=8340
+INFO:myecho.tts:TTS (mock) finished: chars=17, bytes=18348
+INFO:myecho.tts:TTS (mock) finished: chars=179, bytes=190569
+INFO:     127.0.0.1:51978 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51982 - "PUT /chats/lt-003 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51982 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=45, bytes=47955
+INFO:     127.0.0.1:51997 - "PUT /chats/lt-001 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51997 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51998 - "PUT /chats/lt-004 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51998 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51999 - "PUT /chats/lt-005 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51999 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=6, bytes=8340
+INFO:myecho.tts:TTS (mock) finished: chars=11, bytes=12093
+INFO:myecho.tts:TTS (mock) finished: chars=7, bytes=8340
+INFO:     127.0.0.1:51999 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52001 - "PUT /chats/lt-003 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52001 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52002 - "PUT /chats/lt-002 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52002 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=6, bytes=8340
+INFO:     127.0.0.1:52001 - "GET /chats HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=52, bytes=55461
+INFO:     127.0.0.1:52002 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52019 - "PUT /chats/lt-005 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52019 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=5, bytes=8340
+INFO:     127.0.0.1:52020 - "PUT /chats/lt-001 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52020 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=17, bytes=18348
+INFO:     127.0.0.1:52020 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52022 - "PUT /chats/lt-004 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52022 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52023 - "PUT /chats/lt-002 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52023 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=6, bytes=8340
+INFO:     127.0.0.1:52022 - "GET /chats HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=3, bytes=8340
+INFO:     127.0.0.1:52024 - "PUT /chats/lt-003 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52024 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=42, bytes=45036
+INFO:     127.0.0.1:52026 - "PUT /chats/lt-005 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52026 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=4, bytes=8340
+INFO:     127.0.0.1:52026 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52028 - "PUT /chats/lt-004 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52028 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=11, bytes=12093
+INFO:     127.0.0.1:52030 - "PUT /chats/lt-001 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52030 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=66, bytes=70473
+INFO:     127.0.0.1:52037 - "PUT /chats/lt-002 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52037 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=38, bytes=40449
+INFO:     127.0.0.1:52037 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52041 - "PUT /chats/lt-003 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52041 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=4, bytes=8340
+INFO:     127.0.0.1:52041 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52043 - "PUT /chats/lt-005 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52043 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52045 - "PUT /chats/lt-001 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52045 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=73, bytes=77979
+INFO:myecho.tts:TTS (mock) finished: chars=14, bytes=15012
+INFO:     127.0.0.1:52045 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52048 - "PUT /chats/lt-004 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52048 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=69, bytes=73809
+INFO:     127.0.0.1:52048 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52050 - "PUT /chats/lt-002 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52050 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52051 - "PUT /chats/lt-003 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52051 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52053 - "PUT /chats/lt-001 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52053 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=53, bytes=56712
+INFO:myecho.tts:TTS (mock) finished: chars=9, bytes=9591
+INFO:     127.0.0.1:52054 - "PUT /chats/lt-005 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52054 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=5, bytes=8340
+INFO:myecho.tts:TTS (mock) finished: chars=66, bytes=70473
+INFO:     127.0.0.1:52054 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52057 - "PUT /chats/lt-004 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52057 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=10, bytes=10842
+INFO:     127.0.0.1:52058 - "PUT /chats/lt-003 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52058 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=14, bytes=15012
+INFO:     127.0.0.1:52058 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52064 - "PUT /chats/lt-002 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52064 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52065 - "PUT /chats/lt-005 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52065 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=18, bytes=19182
+INFO:     127.0.0.1:52064 - "GET /chats HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=64, bytes=68388
+INFO:     127.0.0.1:52066 - "PUT /chats/lt-001 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52066 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=38, bytes=40449
+INFO:     127.0.0.1:52066 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52068 - "PUT /chats/lt-003 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52068 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52069 - "PUT /chats/lt-004 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52069 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=114, bytes=121347
+INFO:myecho.tts:TTS (mock) finished: chars=176, bytes=187650
+INFO:     127.0.0.1:52069 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52074 - "PUT /chats/lt-002 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52074 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=15, bytes=16263
+INFO:     127.0.0.1:52075 - "PUT /chats/lt-001 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52075 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52076 - "PUT /chats/lt-005 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52076 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=54, bytes=57546
+INFO:     127.0.0.1:52076 - "GET /chats HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=162, bytes=172638
+INFO:     127.0.0.1:52084 - "PUT /chats/lt-004 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52084 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=4, bytes=8340
+INFO:     127.0.0.1:52085 - "PUT /chats/lt-003 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52085 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52086 - "PUT /chats/lt-002 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52086 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=155, bytes=165132
+INFO:     127.0.0.1:52085 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52087 - "PUT /chats/lt-005 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52087 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=130, bytes=138444
+INFO:     127.0.0.1:52086 - "GET /chats HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=53, bytes=56712
+INFO:     127.0.0.1:52092 - "PUT /chats/lt-001 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52092 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=37, bytes=39615
+INFO:     127.0.0.1:52092 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52093 - "PUT /chats/lt-004 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52093 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=7, bytes=8340
+INFO:     127.0.0.1:52093 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52097 - "PUT /chats/lt-005 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52097 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52100 - "PUT /chats/lt-002 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52100 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=71, bytes=75894
+INFO:     127.0.0.1:52097 - "GET /chats HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=119, bytes=126768
+INFO:     127.0.0.1:52103 - "PUT /chats/lt-003 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52103 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=69, bytes=73809
+INFO:     127.0.0.1:52104 - "PUT /chats/lt-001 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52104 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=177, bytes=188484
+INFO:     127.0.0.1:52111 - "PUT /chats/lt-004 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52111 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=53, bytes=56712
+INFO:     127.0.0.1:52113 - "PUT /chats/lt-005 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52113 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52115 - "PUT /chats/lt-002 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52115 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=9, bytes=9591
+INFO:myecho.tts:TTS (mock) finished: chars=177, bytes=188484
+INFO:     127.0.0.1:52115 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52117 - "PUT /chats/lt-003 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52117 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52118 - "PUT /chats/lt-001 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52118 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=110, bytes=117177
+INFO:     127.0.0.1:52117 - "GET /chats HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=10, bytes=10842
+INFO:     127.0.0.1:52118 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52123 - "PUT /chats/lt-005 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52123 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52125 - "PUT /chats/lt-002 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52125 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=11, bytes=12093
+INFO:     127.0.0.1:52123 - "GET /chats HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=6, bytes=8340
+INFO:     127.0.0.1:52126 - "PUT /chats/lt-004 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52126 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=119, bytes=126768
+INFO:     127.0.0.1:52126 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52127 - "PUT /chats/lt-003 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52127 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=4, bytes=8340
+INFO:     127.0.0.1:52130 - "PUT /chats/lt-002 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52130 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52131 - "PUT /chats/lt-001 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52131 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52132 - "PUT /chats/lt-005 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52132 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=52, bytes=55461
+INFO:myecho.tts:TTS (mock) finished: chars=155, bytes=165132
+INFO:     127.0.0.1:52130 - "GET /chats HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=48, bytes=51291
+INFO:     127.0.0.1:52134 - "PUT /chats/lt-004 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52134 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52135 - "PUT /chats/lt-003 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52135 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=13, bytes=14178
+INFO:myecho.tts:TTS (mock) finished: chars=74, bytes=78813
+INFO:     127.0.0.1:52135 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52138 - "PUT /chats/lt-001 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52138 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=76, bytes=80898
+INFO:     127.0.0.1:52138 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52140 - "PUT /chats/lt-005 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52140 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52141 - "PUT /chats/lt-004 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52141 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=6, bytes=8340
+INFO:     127.0.0.1:52140 - "GET /chats HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=67, bytes=71307
+INFO:     127.0.0.1:52141 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52142 - "PUT /chats/lt-002 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52142 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52143 - "PUT /chats/lt-003 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52143 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=61, bytes=65052
+INFO:myecho.tts:TTS (mock) finished: chars=113, bytes=120513
+INFO:     127.0.0.1:52147 - "PUT /chats/lt-001 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52147 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52148 - "PUT /chats/lt-005 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52148 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=102, bytes=108837
+INFO:myecho.tts:TTS (mock) finished: chars=39, bytes=41700
+INFO:     127.0.0.1:52151 - "PUT /chats/lt-004 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52151 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=123, bytes=130938
+INFO:     127.0.0.1:52152 - "PUT /chats/lt-003 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52152 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52153 - "PUT /chats/lt-002 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52153 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=7, bytes=8340
+INFO:     127.0.0.1:52153 - "GET /chats HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=54, bytes=57546
+INFO:     127.0.0.1:52152 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52155 - "PUT /chats/lt-001 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52155 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=3, bytes=8340
+INFO:     127.0.0.1:52155 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52157 - "PUT /chats/lt-005 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52157 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=37, bytes=39615
+INFO:     127.0.0.1:52157 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52159 - "PUT /chats/lt-002 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52159 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52161 - "PUT /chats/lt-004 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52161 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=10, bytes=10842
+INFO:myecho.tts:TTS (mock) finished: chars=185, bytes=197241
+INFO:     127.0.0.1:52161 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52164 - "PUT /chats/lt-003 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52164 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=16, bytes=17097
+INFO:     127.0.0.1:52172 - "PUT /chats/lt-001 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52172 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52177 - "PUT /chats/lt-005 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52177 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=8, bytes=8757
+INFO:myecho.tts:TTS (mock) finished: chars=169, bytes=180144
+INFO:     127.0.0.1:52180 - "PUT /chats/lt-004 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52180 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=44, bytes=47121
+INFO:     127.0.0.1:52186 - "PUT /chats/lt-002 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52186 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=53, bytes=56712
+INFO:     127.0.0.1:52186 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52189 - "PUT /chats/lt-001 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52189 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52191 - "PUT /chats/lt-003 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52191 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52192 - "PUT /chats/lt-005 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52192 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=101, bytes=107586
+INFO:     127.0.0.1:52189 - "GET /chats HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=41, bytes=43785
+INFO:     127.0.0.1:52191 - "GET /chats HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=190, bytes=202245
+INFO:     127.0.0.1:52192 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52199 - "PUT /chats/lt-004 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52199 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=2, bytes=8340
+INFO:     127.0.0.1:52199 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52202 - "PUT /chats/lt-002 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52202 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=7, bytes=8340
+INFO:     127.0.0.1:52204 - "PUT /chats/lt-003 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52204 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52206 - "PUT /chats/lt-005 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52206 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=5, bytes=8340
+INFO:myecho.tts:TTS (mock) finished: chars=44, bytes=47121
+INFO:     127.0.0.1:52209 - "PUT /chats/lt-001 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52209 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=6, bytes=8340
+INFO:     127.0.0.1:52214 - "PUT /chats/lt-004 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52214 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=18, bytes=19182
+INFO:     127.0.0.1:52216 - "PUT /chats/lt-005 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52216 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52217 - "PUT /chats/lt-003 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52217 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=15, bytes=16263
+INFO:     127.0.0.1:52216 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52219 - "PUT /chats/lt-002 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52219 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=62, bytes=66303
+INFO:     127.0.0.1:52217 - "GET /chats HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=122, bytes=130104
+INFO:     127.0.0.1:52219 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52223 - "PUT /chats/lt-004 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52223 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52224 - "PUT /chats/lt-001 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52224 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=64, bytes=68388
+INFO:myecho.tts:TTS (mock) finished: chars=179, bytes=190569
+INFO:     127.0.0.1:52224 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52223 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52228 - "PUT /chats/lt-005 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52228 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52229 - "PUT /chats/lt-002 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52229 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52230 - "PUT /chats/lt-003 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52230 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS (mock) finished: chars=18, bytes=19182
+INFO:myecho.tts:TTS (mock) finished: chars=12, bytes=12927
+INFO:myecho.tts:TTS (mock) finished: chars=56, bytes=59631
+INFO:     127.0.0.1:52233 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52234 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52235 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52236 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52237 - "GET /chats HTTP/1.1" 200 OK
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [7133]
