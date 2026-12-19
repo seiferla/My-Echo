@@ -1,0 +1,22 @@
+{
+  "requests": 109,
+  "first_audio_ms_p50": 654,
+  "first_audio_ms_p95": 805,
+  "duration_ms_p95": 3578,
+  "by_status": {
+    "ok": 109
+  },
+  "by_http_status": {},
+  "chars_all_rows": 6065,
+  "chars_ok_rows": 6065,
+  "chars_whole_run": 7001,
+  "mistral_errors": {
+    "429": 0,
+    "5xx": 0,
+    "network": 0
+  },
+  "mistral_errors_total": 0,
+  "config_errors": 0,
+  "rows_429_whole_run": 0,
+  "max_concurrency": 4
+}

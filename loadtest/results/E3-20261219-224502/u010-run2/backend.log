@@ -1,0 +1,713 @@
+INFO:     Started server process [49100]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:4455 (Press CTRL+C to quit)
+INFO:httpx:HTTP Request: GET https://api.eu.mistral.ai/v1/models "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:50133 - "GET /health HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: GET https://api.eu.mistral.ai/v1/models "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:50135 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50140 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50140 - "PUT /chats/lt-001 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50140 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 701 ms total, chars=45, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 1364 ms total, 9 audio chunks, 44136 bytes
+INFO:     127.0.0.1:50163 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50163 - "PUT /chats/lt-002 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50163 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 760 ms total, chars=48, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 1606 ms total, 10 audio chunks, 47496 bytes
+INFO:     127.0.0.1:50172 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50172 - "PUT /chats/lt-003 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50172 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 632 ms total, chars=51, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 1603 ms total, 10 audio chunks, 45660 bytes
+INFO:     127.0.0.1:50177 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50177 - "PUT /chats/lt-004 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50177 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 622 ms total, chars=17, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 853 ms total, 7 audio chunks, 16361 bytes
+INFO:     127.0.0.1:50180 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50180 - "PUT /chats/lt-005 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50180 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 636 ms total, chars=17, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 858 ms total, 7 audio chunks, 14780 bytes
+INFO:     127.0.0.1:50183 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50183 - "PUT /chats/lt-006 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50183 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 606 ms total, chars=4, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 633 ms total, 3 audio chunks, 4734 bytes
+INFO:     127.0.0.1:50186 - "PUT /chats/lt-001 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50186 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 614 ms total, chars=147, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:     127.0.0.1:50188 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50188 - "PUT /chats/lt-007 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50188 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50191 - "PUT /chats/lt-002 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50191 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 551 ms total, chars=35, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 959 ms total, 7 audio chunks, 22938 bytes
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 705 ms total, chars=109, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 2870 ms total, 16 audio chunks, 121311 bytes
+INFO:     127.0.0.1:50186 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50200 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50200 - "PUT /chats/lt-008 HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS finished: 2606 ms total, 13 audio chunks, 85732 bytes
+INFO:     127.0.0.1:50200 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50191 - "GET /chats HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 587 ms total, chars=178, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:     127.0.0.1:50203 - "PUT /chats/lt-004 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50203 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 648 ms total, chars=179, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:     127.0.0.1:50206 - "PUT /chats/lt-003 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50206 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50210 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50210 - "PUT /chats/lt-009 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50210 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 759 ms total, chars=69, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 629 ms total, chars=15, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 727 ms total, 5 audio chunks, 9210 bytes
+INFO:myecho.tts:TTS finished: 1647 ms total, 10 audio chunks, 49918 bytes
+INFO:     127.0.0.1:50206 - "GET /chats HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS finished: 3292 ms total, 18 audio chunks, 140726 bytes
+INFO:myecho.tts:TTS finished: 4273 ms total, 22 audio chunks, 179362 bytes
+INFO:     127.0.0.1:50203 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50213 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50212 - "PUT /chats/lt-006 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50213 - "PUT /chats/lt-010 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50212 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50213 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50217 - "PUT /chats/lt-005 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50217 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 571 ms total, chars=176, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 730 ms total, chars=15, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 602 ms total, chars=7, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 982 ms total, 7 audio chunks, 14928 bytes
+INFO:myecho.tts:TTS finished: 636 ms total, 3 audio chunks, 5671 bytes
+INFO:     127.0.0.1:50217 - "GET /chats HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS finished: 4493 ms total, 22 audio chunks, 184207 bytes
+INFO:     127.0.0.1:50212 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50224 - "PUT /chats/lt-007 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50225 - "PUT /chats/lt-001 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50224 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50225 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 688 ms total, chars=44, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 751 ms total, chars=5, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 775 ms total, 3 audio chunks, 4815 bytes
+INFO:myecho.tts:TTS finished: 1400 ms total, 9 audio chunks, 38850 bytes
+INFO:     127.0.0.1:50224 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50231 - "PUT /chats/lt-003 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50231 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 606 ms total, chars=45, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:     127.0.0.1:50234 - "PUT /chats/lt-004 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50234 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS finished: 1246 ms total, 9 audio chunks, 38106 bytes
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 578 ms total, chars=11, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 637 ms total, 4 audio chunks, 6268 bytes
+INFO:     127.0.0.1:50236 - "PUT /chats/lt-008 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50236 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 680 ms total, chars=60, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 1252 ms total, 8 audio chunks, 35672 bytes
+INFO:     127.0.0.1:50240 - "PUT /chats/lt-002 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50236 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50240 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 583 ms total, chars=5, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 610 ms total, 3 audio chunks, 4786 bytes
+INFO:     127.0.0.1:50242 - "PUT /chats/lt-005 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50242 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 876 ms total, chars=5, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 901 ms total, 3 audio chunks, 5100 bytes
+INFO:     127.0.0.1:50246 - "PUT /chats/lt-009 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50246 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 649 ms total, chars=143, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 2717 ms total, 15 audio chunks, 99390 bytes
+INFO:     127.0.0.1:50246 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50252 - "PUT /chats/lt-010 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50252 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50254 - "PUT /chats/lt-001 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50254 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 565 ms total, chars=7, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 602 ms total, 3 audio chunks, 6399 bytes
+INFO:     127.0.0.1:50252 - "GET /chats HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 645 ms total, chars=6, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 686 ms total, 3 audio chunks, 6585 bytes
+INFO:     127.0.0.1:50254 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50263 - "PUT /chats/lt-003 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50263 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 772 ms total, chars=6, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 817 ms total, 3 audio chunks, 5359 bytes
+INFO:     127.0.0.1:50263 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50266 - "PUT /chats/lt-006 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50266 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 679 ms total, chars=71, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:     127.0.0.1:50269 - "PUT /chats/lt-007 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50269 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS finished: 1659 ms total, 10 audio chunks, 53726 bytes
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 609 ms total, chars=62, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:     127.0.0.1:50272 - "PUT /chats/lt-005 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50272 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 667 ms total, chars=4, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 931 ms total, 7 audio chunks, 15265 bytes
+INFO:myecho.tts:TTS finished: 2078 ms total, 11 audio chunks, 64413 bytes
+INFO:     127.0.0.1:50272 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50276 - "PUT /chats/lt-004 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50276 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 643 ms total, chars=6, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 705 ms total, 3 audio chunks, 5723 bytes
+INFO:     127.0.0.1:50276 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50278 - "PUT /chats/lt-008 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50278 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 642 ms total, chars=11, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 760 ms total, 5 audio chunks, 9130 bytes
+INFO:     127.0.0.1:50287 - "PUT /chats/lt-002 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50287 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 799 ms total, chars=52, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:     127.0.0.1:50294 - "PUT /chats/lt-010 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50294 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS finished: 1367 ms total, 8 audio chunks, 33269 bytes
+INFO:     127.0.0.1:50287 - "GET /chats HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 742 ms total, chars=132, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:     127.0.0.1:50302 - "PUT /chats/lt-001 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50302 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS finished: 3366 ms total, 17 audio chunks, 132186 bytes
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 658 ms total, chars=6, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 695 ms total, 3 audio chunks, 4864 bytes
+INFO:     127.0.0.1:50305 - "PUT /chats/lt-009 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50305 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 639 ms total, chars=54, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 1488 ms total, 9 audio chunks, 47824 bytes
+INFO:     127.0.0.1:50310 - "PUT /chats/lt-004 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50310 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 628 ms total, chars=11, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 718 ms total, 4 audio chunks, 9343 bytes
+INFO:     127.0.0.1:50312 - "PUT /chats/lt-007 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50312 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50314 - "PUT /chats/lt-005 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50314 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 707 ms total, chars=182, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:     127.0.0.1:50316 - "PUT /chats/lt-003 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50316 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 672 ms total, chars=73, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 731 ms total, chars=42, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 1754 ms total, 10 audio chunks, 57045 bytes
+INFO:myecho.tts:TTS finished: 2176 ms total, 12 audio chunks, 84919 bytes
+INFO:     127.0.0.1:50321 - "PUT /chats/lt-006 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50321 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS finished: 4870 ms total, 24 audio chunks, 208404 bytes
+INFO:     127.0.0.1:50312 - "GET /chats HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 710 ms total, chars=98, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:     127.0.0.1:50323 - "PUT /chats/lt-002 HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS finished: 2165 ms total, 12 audio chunks, 75645 bytes
+INFO:     127.0.0.1:50323 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50321 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50327 - "PUT /chats/lt-008 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50327 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 628 ms total, chars=3, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 654 ms total, 3 audio chunks, 4684 bytes
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 622 ms total, chars=143, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:     127.0.0.1:50330 - "PUT /chats/lt-010 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50330 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 787 ms total, chars=5, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 809 ms total, 3 audio chunks, 4476 bytes
+INFO:     127.0.0.1:50330 - "GET /chats HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS finished: 3309 ms total, 18 audio chunks, 144453 bytes
+INFO:     127.0.0.1:50327 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50335 - "PUT /chats/lt-001 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50335 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 718 ms total, chars=17, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 829 ms total, 5 audio chunks, 10488 bytes
+INFO:     127.0.0.1:50335 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50339 - "PUT /chats/lt-005 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50339 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 623 ms total, chars=66, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:     127.0.0.1:50341 - "PUT /chats/lt-009 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50341 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS finished: 1418 ms total, 9 audio chunks, 48017 bytes
+INFO:     127.0.0.1:50339 - "GET /chats HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 620 ms total, chars=12, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 698 ms total, 4 audio chunks, 7730 bytes
+INFO:     127.0.0.1:50341 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50345 - "PUT /chats/lt-004 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50345 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 660 ms total, chars=69, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:     127.0.0.1:50347 - "PUT /chats/lt-003 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50347 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 671 ms total, chars=4, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 698 ms total, 3 audio chunks, 5961 bytes
+INFO:     127.0.0.1:50347 - "GET /chats HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS finished: 1975 ms total, 11 audio chunks, 65616 bytes
+INFO:     127.0.0.1:50345 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50351 - "PUT /chats/lt-007 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50351 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 582 ms total, chars=72, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:     127.0.0.1:50353 - "PUT /chats/lt-006 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50353 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 654 ms total, chars=69, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 2098 ms total, 12 audio chunks, 76446 bytes
+INFO:myecho.tts:TTS finished: 1900 ms total, 10 audio chunks, 59790 bytes
+INFO:     127.0.0.1:50363 - "PUT /chats/lt-002 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50363 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50365 - "PUT /chats/lt-010 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50365 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 635 ms total, chars=38, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 1124 ms total, 8 audio chunks, 31661 bytes
+INFO:     127.0.0.1:50363 - "GET /chats HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 724 ms total, chars=41, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:     127.0.0.1:50368 - "PUT /chats/lt-001 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50368 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 794 ms total, chars=66, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 1978 ms total, 11 audio chunks, 63404 bytes
+INFO:myecho.tts:TTS finished: 1382 ms total, 9 audio chunks, 39091 bytes
+INFO:     127.0.0.1:50374 - "PUT /chats/lt-008 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50374 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 612 ms total, chars=36, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 1481 ms total, 9 audio chunks, 46816 bytes
+INFO:     127.0.0.1:50377 - "PUT /chats/lt-004 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50377 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50379 - "PUT /chats/lt-003 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50379 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 629 ms total, chars=10, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 726 ms total, 4 audio chunks, 7547 bytes
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 654 ms total, chars=9, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 726 ms total, 4 audio chunks, 7571 bytes
+INFO:     127.0.0.1:50382 - "PUT /chats/lt-005 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50382 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 645 ms total, chars=64, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:     127.0.0.1:50387 - "PUT /chats/lt-007 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50387 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS finished: 1546 ms total, 10 audio chunks, 52555 bytes
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 676 ms total, chars=68, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 1554 ms total, 9 audio chunks, 48924 bytes
+INFO:     127.0.0.1:50387 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50390 - "PUT /chats/lt-009 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50390 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 798 ms total, chars=66, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:     127.0.0.1:50392 - "PUT /chats/lt-001 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50392 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS finished: 2115 ms total, 11 audio chunks, 66196 bytes
+INFO:     127.0.0.1:50395 - "PUT /chats/lt-006 HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 641 ms total, chars=14, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:     127.0.0.1:50395 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS finished: 879 ms total, 7 audio chunks, 15345 bytes
+INFO:     127.0.0.1:50392 - "GET /chats HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 651 ms total, chars=68, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:     127.0.0.1:50398 - "PUT /chats/lt-002 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50398 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 678 ms total, chars=53, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 2385 ms total, 13 audio chunks, 90985 bytes
+INFO:     127.0.0.1:50395 - "GET /chats HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS finished: 1453 ms total, 9 audio chunks, 43937 bytes
+INFO:     127.0.0.1:50404 - "PUT /chats/lt-010 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50404 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 631 ms total, chars=10, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 724 ms total, 4 audio chunks, 8405 bytes
+INFO:     127.0.0.1:50404 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50408 - "PUT /chats/lt-003 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50408 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 645 ms total, chars=14, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 807 ms total, 6 audio chunks, 12799 bytes
+INFO:     127.0.0.1:50408 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50413 - "PUT /chats/lt-005 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50413 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 673 ms total, chars=54, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:     127.0.0.1:50415 - "PUT /chats/lt-001 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50415 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 593 ms total, chars=5, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 628 ms total, 3 audio chunks, 5567 bytes
+INFO:myecho.tts:TTS finished: 1753 ms total, 10 audio chunks, 57078 bytes
+INFO:     127.0.0.1:50413 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50417 - "PUT /chats/lt-008 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50417 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 885 ms total, chars=174, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:     127.0.0.1:50420 - "PUT /chats/lt-004 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50420 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 622 ms total, chars=176, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:     127.0.0.1:50426 - "PUT /chats/lt-009 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50426 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 941 ms total, chars=140, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 3678 ms total, 18 audio chunks, 153622 bytes
+INFO:     127.0.0.1:50417 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50442 - "PUT /chats/lt-006 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50442 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50463 - "PUT /chats/lt-007 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50463 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 680 ms total, chars=50, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 757 ms total, chars=6, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 792 ms total, 3 audio chunks, 4681 bytes
+INFO:myecho.tts:TTS finished: 1300 ms total, 9 audio chunks, 38158 bytes
+INFO:myecho.tts:TTS finished: 3578 ms total, 18 audio chunks, 143466 bytes
+INFO:myecho.tts:TTS finished: 2764 ms total, 14 audio chunks, 104967 bytes
+INFO:     127.0.0.1:50420 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50426 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50469 - "PUT /chats/lt-003 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50469 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 726 ms total, chars=114, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:     127.0.0.1:50471 - "PUT /chats/lt-002 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50471 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50472 - "PUT /chats/lt-010 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50472 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 600 ms total, chars=18, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 708 ms total, 4 audio chunks, 9998 bytes
+INFO:     127.0.0.1:50471 - "GET /chats HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 792 ms total, chars=50, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 2335 ms total, 14 audio chunks, 95221 bytes
+INFO:myecho.tts:TTS finished: 1408 ms total, 8 audio chunks, 32285 bytes
+INFO:     127.0.0.1:50478 - "PUT /chats/lt-005 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50478 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 869 ms total, chars=53, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 1539 ms total, 9 audio chunks, 40397 bytes
+INFO:     127.0.0.1:50490 - "PUT /chats/lt-007 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50490 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50492 - "PUT /chats/lt-006 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50492 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 668 ms total, chars=42, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:     127.0.0.1:50495 - "PUT /chats/lt-001 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50495 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS finished: 1550 ms total, 10 audio chunks, 48989 bytes
+INFO:     127.0.0.1:50497 - "PUT /chats/lt-008 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50492 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50497 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 3096 ms total, chars=7, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 3203 ms total, 4 audio chunks, 8012 bytes
+INFO:     127.0.0.1:50490 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50499 - "PUT /chats/lt-004 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50499 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 686 ms total, chars=38, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 805 ms total, chars=62, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 1160 ms total, 8 audio chunks, 27311 bytes
+INFO:     127.0.0.1:50495 - "GET /chats HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 617 ms total, chars=4, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 665 ms total, 3 audio chunks, 5463 bytes
+INFO:myecho.tts:TTS finished: 1744 ms total, 10 audio chunks, 54085 bytes
+INFO:     127.0.0.1:50506 - "PUT /chats/lt-002 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50506 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 727 ms total, chars=15, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 822 ms total, 6 audio chunks, 13606 bytes
+INFO:     127.0.0.1:50509 - "PUT /chats/lt-009 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50509 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 635 ms total, chars=77, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:     127.0.0.1:50511 - "PUT /chats/lt-010 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50511 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS finished: 1758 ms total, 11 audio chunks, 63481 bytes
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 654 ms total, chars=11, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 736 ms total, 4 audio chunks, 8453 bytes
+INFO:     127.0.0.1:50511 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50514 - "PUT /chats/lt-005 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50514 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 590 ms total, chars=71, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 1628 ms total, 11 audio chunks, 60291 bytes
+INFO:     127.0.0.1:50514 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50517 - "PUT /chats/lt-003 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50517 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 754 ms total, chars=155, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:     127.0.0.1:50525 - "PUT /chats/lt-004 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50525 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50527 - "PUT /chats/lt-001 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50527 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 725 ms total, chars=7, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 751 ms total, 3 audio chunks, 5177 bytes
+INFO:     127.0.0.1:50525 - "GET /chats HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 634 ms total, chars=162, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 3315 ms total, 17 audio chunks, 124786 bytes
+INFO:     127.0.0.1:50517 - "GET /chats HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS finished: 3189 ms total, 17 audio chunks, 139313 bytes
+INFO:     127.0.0.1:50534 - "PUT /chats/lt-009 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50534 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 639 ms total, chars=147, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:     127.0.0.1:50554 - "PUT /chats/lt-007 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50557 - "PUT /chats/lt-006 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50554 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50557 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 694 ms total, chars=148, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 2781 ms total, 15 audio chunks, 114556 bytes
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 769 ms total, chars=5, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 946 ms total, 3 audio chunks, 6217 bytes
+INFO:     127.0.0.1:50534 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50562 - "PUT /chats/lt-002 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50562 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 734 ms total, chars=130, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 2821 ms total, 15 audio chunks, 108675 bytes
+INFO:     127.0.0.1:50565 - "PUT /chats/lt-008 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50565 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 668 ms total, chars=17, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 830 ms total, 6 audio chunks, 11943 bytes
+INFO:     127.0.0.1:50565 - "GET /chats HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS finished: 2375 ms total, 13 audio chunks, 92282 bytes
+INFO:     127.0.0.1:50562 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50572 - "PUT /chats/lt-010 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50572 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50575 - "PUT /chats/lt-005 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50575 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 711 ms total, chars=74, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 592 ms total, chars=9, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 655 ms total, 4 audio chunks, 6817 bytes
+INFO:myecho.tts:TTS finished: 1373 ms total, 9 audio chunks, 39461 bytes
+INFO:     127.0.0.1:50580 - "PUT /chats/lt-004 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50581 - "PUT /chats/lt-009 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50580 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50581 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50582 - "PUT /chats/lt-003 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50582 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 581 ms total, chars=15, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 682 ms total, 5 audio chunks, 9366 bytes
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 632 ms total, chars=69, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 744 ms total, chars=53, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:     127.0.0.1:50587 - "PUT /chats/lt-006 HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS finished: 1427 ms total, 9 audio chunks, 39477 bytes
+INFO:     127.0.0.1:50587 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS finished: 1365 ms total, 9 audio chunks, 42660 bytes
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 624 ms total, chars=176, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:     127.0.0.1:50593 - "PUT /chats/lt-001 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50593 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50595 - "PUT /chats/lt-002 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50595 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 607 ms total, chars=37, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 3899 ms total, 21 audio chunks, 175507 bytes
+INFO:     127.0.0.1:50587 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50597 - "PUT /chats/lt-008 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50598 - "PUT /chats/lt-005 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50597 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50598 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 727 ms total, chars=119, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 1197 ms total, 8 audio chunks, 28790 bytes
+INFO:     127.0.0.1:50593 - "GET /chats HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 621 ms total, chars=182, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 616 ms total, chars=11, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 667 ms total, 4 audio chunks, 7079 bytes
+INFO:     127.0.0.1:50598 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50603 - "PUT /chats/lt-007 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50603 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 608 ms total, chars=12, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 751 ms total, 6 audio chunks, 11262 bytes
+INFO:     127.0.0.1:50603 - "GET /chats HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS finished: 3260 ms total, 17 audio chunks, 128228 bytes
+INFO:     127.0.0.1:50607 - "PUT /chats/lt-010 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50607 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS finished: 3169 ms total, 17 audio chunks, 136301 bytes
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 758 ms total, chars=55, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 2407 ms total, 13 audio chunks, 90760 bytes
+INFO:     127.0.0.1:50607 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50614 - "PUT /chats/lt-009 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50614 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 743 ms total, chars=4, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 1187 ms total, 4 audio chunks, 6583 bytes
+INFO:     127.0.0.1:50614 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50618 - "PUT /chats/lt-001 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50618 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 579 ms total, chars=177, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:     127.0.0.1:50621 - "PUT /chats/lt-004 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50622 - "PUT /chats/lt-003 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50621 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50622 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 581 ms total, chars=119, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 618 ms total, chars=110, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 1749 ms total, 11 audio chunks, 68028 bytes
+INFO:     127.0.0.1:50621 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50626 - "PUT /chats/lt-005 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50626 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS finished: 3120 ms total, 18 audio chunks, 135198 bytes
+INFO:myecho.tts:TTS finished: 2291 ms total, 13 audio chunks, 74663 bytes
+INFO:     127.0.0.1:50622 - "GET /chats HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 629 ms total, chars=48, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:     127.0.0.1:50634 - "PUT /chats/lt-002 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50634 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS finished: 1870 ms total, 11 audio chunks, 64592 bytes
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 592 ms total, chars=177, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:     127.0.0.1:50638 - "PUT /chats/lt-010 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50639 - "PUT /chats/lt-007 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50638 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50639 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 570 ms total, chars=130, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:     127.0.0.1:50643 - "PUT /chats/lt-006 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50643 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 784 ms total, chars=49, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 717 ms total, chars=7, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 778 ms total, 4 audio chunks, 6398 bytes
+INFO:myecho.tts:TTS finished: 1696 ms total, 9 audio chunks, 47492 bytes
+INFO:myecho.tts:TTS finished: 3654 ms total, 19 audio chunks, 161117 bytes
+INFO:     127.0.0.1:50645 - "PUT /chats/lt-008 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50634 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50645 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS finished: 2267 ms total, 14 audio chunks, 98920 bytes
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 610 ms total, chars=45, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 1466 ms total, 10 audio chunks, 49418 bytes
+INFO:     127.0.0.1:50645 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50652 - "PUT /chats/lt-009 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50653 - "PUT /chats/lt-003 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50652 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50653 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 563 ms total, chars=8, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 597 ms total, 3 audio chunks, 6585 bytes
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 588 ms total, chars=4, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 630 ms total, 3 audio chunks, 4917 bytes
+INFO:     127.0.0.1:50660 - "PUT /chats/lt-007 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50660 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50662 - "PUT /chats/lt-006 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50662 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50663 - "PUT /chats/lt-004 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50663 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50666 - "PUT /chats/lt-001 HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 587 ms total, chars=8, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 651 ms total, 4 audio chunks, 7493 bytes
+INFO:     127.0.0.1:50666 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50660 - "GET /chats HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 709 ms total, chars=55, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 720 ms total, chars=13, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 802 ms total, 4 audio chunks, 8198 bytes
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 593 ms total, chars=10, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:     127.0.0.1:50668 - "PUT /chats/lt-002 HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS finished: 660 ms total, 4 audio chunks, 6454 bytes
+INFO:     127.0.0.1:50668 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50666 - "GET /chats HTTP/1.1" 200 OK
+INFO:myecho.tts:TTS finished: 1477 ms total, 9 audio chunks, 44107 bytes
+INFO:     127.0.0.1:50670 - "PUT /chats/lt-010 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50662 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50671 - "PUT /chats/lt-005 HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 569 ms total, chars=6, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 639 ms total, 4 audio chunks, 6585 bytes
+INFO:     127.0.0.1:50671 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50670 - "GET /stream/tts HTTP/1.1" 200 OK
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 681 ms total, chars=6, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 682 ms total, 3 audio chunks, 5830 bytes
+INFO:httpx:HTTP Request: POST https://api.eu.mistral.ai/v1/audio/speech "HTTP/1.1 200 OK"
+INFO:myecho.tts:TTS first audio: 728 ms total, chars=5, model=voxtral-mini-tts-3-0, voice=01a29042-b69c-7059-b4c2-34e1a88d5e45
+INFO:myecho.tts:TTS finished: 767 ms total, 3 audio chunks, 5879 bytes
+INFO:     127.0.0.1:50671 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50670 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50679 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50680 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50681 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50682 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50683 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50684 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50685 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50686 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50687 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50688 - "GET /chats HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50690 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [49100]

@@ -61,3 +61,34 @@ Raw data: `results/E1-20261219-200419/`. Locust uses the same machine and stayed
 - **Cause not confirmed.** The first guess (a PUT still in flight at the end) does not fit well, because Locust already runs with `--stop-timeout 30`, and the affected users are spread over all indices. The database side looks correct: `upsert_chat` replaces chat and messages in one transaction.
 - **Change in the harness (not yet validated by a run):** the client counts a message only after the server answered 200, and the state file records whether a PUT was still in flight at the end (`put_in_flight`). `isolation.json` now lists "PUT cut off at stop" cases separately (`unclear_at_stop`). A mismatch without such a cut-off PUT stays a violation and shows the flag in its text. Unit tests: `pytest loadtest`.
 - **Next:** one run with 300 users using the changed harness. If violations remain with `PUT in flight at stop: False`, it is a real lost write and needs a look at the backend.
+
+## E3: whole chain (Supabase cloud + real Mistral Voxtral), 5/10/20 users
+
+Date: 2026-12-19, evening. Raw data: `results/E3-20261219-224502/` (smoke test not kept).
+
+**Setup.** Backend (1 Uvicorn worker) and Locust on one Mac, over the home network. Database and auth in a Supabase **test project, Free plan, Nano compute, Zurich (`eu-central-2`)**. Production is in Ireland (`eu-west-1`) on a Free plan too, so the region differs. Real TTS: model `voxtral-mini-tts-3-0` with **one cloned voice shared by all test users** (the sample is the owner's own voice, used with consent; this breaks the rule "no user uses another user's voice" on purpose). 30 s ramp-up + 180 s measurement, 3 runs per level, seed 42, `DB_POOL_MAX = 5`. Shorter windows than E1 to save cost.
+
+| Users | p95 `/chats` | p95 first audio (client) | First audio, server p50 / p95 | Mistral 429 / 5xx / network | Own errors | Max concurrent TTS | Chars per run |
+|---|---|---|---|---|---|---|---|
+| 5 | 76 ms (71 to 230) | 940 ms (900 to 1000) | 696 / 851 ms | 0 / 0 / 0 | 0 % | 4 | 3328 |
+| 10 | 74 ms (72 to 97) | 920 ms (890 to 970) | 652 / 806 ms | 0 / 0 / 0 | 0 % | 5 | 7145 |
+| **20** | **72 ms** (71 to 73) | **890 ms** (850 to 920) | 628 / 799 ms | 0 / 0 / 0 | **0 %** | 8 | 13245 |
+
+Limits at 20 users (goals.md G6): p95 first audio < 1.5 s (890 ms, pass), own errors < 1 % (0 %, pass), p95 `/chats` < 300 ms (72 ms, pass), isolation violations 0 (pass). All 9 runs valid, no abort, no hidden 429, no retries.
+
+**What the numbers say**
+- **Time to first audio is about 0.9 s at p95 for the user** (about 0.8 s on the server). Most of it is Mistral. The client p95 is only 90 to 160 ms above the server p95.
+- It does not get worse from 5 to 20 users. It even drops a little (a warm connection or cache effect is a guess, not measured).
+- **Cost of the managed database:** p95 `/chats` is 72 ms against 16 ms in E1 at 20 users, so about **+56 ms**. This includes the home network and the Zurich database, so it is a mix, not the database alone. With a backend in the same region as the database it would be lower.
+- The load is light (max 8 TTS requests at the same time), so this run shows normal use, not a limit. **The concurrency limit of the Mistral plan is not found.** It must be read from the Mistral console.
+
+**Cost and billing check**
+- 1287 requests, **70,989 characters** in the series (cap 80,000; the plan estimated 58,000, the real mix was longer). About 600 more in the smoke test.
+- At 13 USD per million characters (Mistral docs for `voxtral-mini-tts-3-0`, not checked against an invoice) that is about 0.93 USD, or about 1.15 USD at the older 16 USD price.
+- **Billing check (G7, within 5 %): open.** Compare `70,989` (plus about 600 from the smoke test) with the Mistral usage of 2026-12-19 and write the result here: ______
+
+**Caveats**
+- The test voice and the test users were deleted at the end (the id file is removed only after Mistral confirmed the deletion). Mistral may keep the sample about 30 days (`retention_notice`).
+- One outlier: p95 `/chats` of 230 ms in one 5-user run. The median of the three runs is 76 ms.
+- Only one time of day was tested. goals.md asks for repeats at different times (shared hardware). A second series needs a new cost OK.
+- The Supabase project on the Free plan can pause after a week without activity.
