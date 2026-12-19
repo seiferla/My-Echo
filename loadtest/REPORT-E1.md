@@ -39,9 +39,25 @@ Raw data: `results/E1-20261219-165403/` (5/10/20), `results/E1-20261219-180313/`
 
 ## Open points and caveats
 
-- **One isolation hit:** in the first 80-user run 2, one user had 19 messages stored and 20 saved (one message missing, no foreign data). It did not happen in the 3 re-runs. Likely cause: the client counts a message before its PUT is done, and the run stopped in between. This is not proven. The raw data of that run is kept in `results/E1-20261219-180313/u080-run2/`.
+- **One isolation hit:** in the first 80-user run 2, one user had 19 messages stored and 20 saved (one message missing, no foreign data). It did not happen in the 3 re-runs. See "Escalated levels" below: the same pattern appears at 300+ users, and its cause is not confirmed yet. The raw data is in `results/E1-20261219-180313/u080-run2/`.
 - **One machine:** generator, backend and database share the Mac. The numbers are a first baseline. goals.md asks for a separate load generator VM for final numbers.
 - **E2 (Supabase Cloud) is not done.** The difference E2 − E1 (cost of the managed database) is still missing. Check Supabase's terms for load tests first (ADR 0002).
 - **Scaling efficiency (2 instances, goal ≥ 1.6) is not done.** It needs a tipping point first.
 - `DB_POOL_MAX` (default 5) is not written to `meta.json`. goals.md wants the pool size noted for E2.
 - `run_baseline.py` always exits with 0. Read the printed lines or `summary.md`.
+
+## Escalated levels: 300, 700, 1000 users (local, same setup)
+
+Raw data: `results/E1-20261219-200419/`. Locust uses the same machine and stayed below 49 % CPU, so all 9 runs are valid for load.
+
+| Users | p95 `/chats` | p95 TTS overhead | Errors | Throughput | Backend CPU max | Backend RSS | Locust CPU max |
+|---|---|---|---|---|---|---|---|
+| 300 | 16 ms | 7 ms | 0 % | 44.6 req/s | 25 to 30 % | 110 MB | 16 to 18 % |
+| 700 | 12 ms | 5 ms | 0 % | 103.9 req/s | 37 to 60 % | 116 MB | 22 to 35 % |
+| 1000 | 10 ms | 5 ms | 0 % | 148.4 req/s | 42 to 51 % | 121 MB | 34 to 49 % |
+
+- **No tipping point up to 1000 users.** No errors, timeouts, 429, "too many open files" or pool errors. The single worker is at about 50 % of one core, so the limit is probably above 1500 to 2000 users (an estimate, not measured). The default `DB_POOL_MAX = 5` was enough.
+- **`summary.md` says "FAIL: isolation" at all three levels.** All violations checked by hand (3 of 9 runs) have the same form: the database holds exactly one message less than the client counted. No chat or message of another user was ever seen. About 1 to 2 % of the users are affected at 300+ users (9, 25 and 56 users summed over 3 runs).
+- **Cause not confirmed.** The first guess (a PUT still in flight at the end) does not fit well, because Locust already runs with `--stop-timeout 30`, and the affected users are spread over all indices. The database side looks correct: `upsert_chat` replaces chat and messages in one transaction.
+- **Change in the harness (not yet validated by a run):** the client counts a message only after the server answered 200, and the state file records whether a PUT was still in flight at the end (`put_in_flight`). `isolation.json` now lists "PUT cut off at stop" cases separately (`unclear_at_stop`). A mismatch without such a cut-off PUT stays a violation and shows the flag in its text. Unit tests: `pytest loadtest`.
+- **Next:** one run with 300 users using the changed harness. If violations remain with `PUT in flight at stop: False`, it is a real lost write and needs a look at the backend.

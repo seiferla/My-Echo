@@ -1,0 +1,20 @@
+{
+  "users_checked": 1000,
+  "violations": [
+    "user 93: 21 messages stored, 22 saved",
+    "user 103: 21 messages stored, 22 saved",
+    "user 116: 21 messages stored, 22 saved",
+    "user 148: 20 messages stored, 21 saved",
+    "user 216: 21 messages stored, 22 saved",
+    "user 242: 22 messages stored, 23 saved",
+    "user 324: 19 messages stored, 20 saved",
+    "user 331: 20 messages stored, 21 saved",
+    "user 497: 19 messages stored, 20 saved",
+    "user 592: 19 messages stored, 20 saved",
+    "user 672: 18 messages stored, 19 saved",
+    "user 714: 19 messages stored, 20 saved",
+    "user 782: 18 messages stored, 19 saved",
+    "user 813: 18 messages stored, 19 saved",
+    "user 846: 17 messages stored, 18 saved"
+  ]
+}
