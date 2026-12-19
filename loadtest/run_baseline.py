@@ -3,8 +3,9 @@
     python loadtest/run_baseline.py                      # levels 5, 10, 20, 3 runs each, 1 min ramp-up + 5 min measurement
     python loadtest/run_baseline.py --quick              # short run to test the setup (not committed)
     python loadtest/run_baseline.py --users 40 80 160    # stress test
+    python loadtest/run_baseline.py --tag E3 --tts real  # whole chain with real Mistral TTS (costs money, see README)
 
-Per run: start a fresh backend in mock mode, prepare users and tokens, run Locust, stop the
+Per run: start a fresh backend (mock or real TTS), prepare users and tokens, run Locust, stop the
 backend. CPU and memory of backend and Locust are logged; a run is invalid if Locust uses
 more than 70 % CPU. Needs a running Supabase stack (`npx supabase start`) or SUPABASE_* and
 DATABASE_URL in the environment.
@@ -14,6 +15,8 @@ import datetime
 import json
 import os
 import platform
+import re
+import secrets
 import subprocess
 import sys
 import threading
@@ -24,6 +27,13 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prepare  # noqa: E402
 import summarize  # noqa: E402
+import usage  # noqa: E402
+
+# Real TTS (setup E3)
+CHARS_PER_REQUEST = 47      # average text length of the load test mix
+SECONDS_PER_REQUEST = 16.5  # one request per user (think time 10-20 s plus the request itself)
+QUOTA_PER_USER = 12000      # TTS_QUOTA_CHARS_PER_MONTH of the backend: a last backstop per user
+WATCHDOG_SECONDS = 10
 
 
 def read_json(path: str):
@@ -121,23 +131,148 @@ def is_local(url: str) -> bool:
     return url.startswith(("http://127.0.0.1", "http://localhost", "http://[::1]"))
 
 
-def run_once(args, settings, users: int, run_no: int, run_dir: str) -> None:
-    os.makedirs(run_dir, exist_ok=True)
-    tokens_path = os.path.join(run_dir, ".tokens.json")
-    prepare.prepare(settings, users, tokens_path)
+def check_setup(tag: str, tts: str, local: bool, has_key: bool, has_voice: bool) -> str | None:
+    """Returns an error text if tag, TTS mode and environment do not fit together, else None."""
+    if tag.startswith("E1"):
+        if tts != "mock":
+            return "tag E1 uses the mock TTS: remove --tts real"
+        if not local:
+            return ("tag E1 is the local baseline, but SUPABASE_URL points to a cloud project: "
+                    "unset the variables or use --tag E2")
+    elif tag.startswith("E2"):
+        if tts != "mock":
+            return "tag E2 uses the mock TTS: remove --tts real"
+        if local:
+            return ("tag E2 needs a cloud project: set SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, "
+                    "SUPABASE_SECRET_KEY and DATABASE_URL (see README, section E2)")
+    elif tag.startswith("E3"):
+        if tts != "real":
+            return "tag E3 is the real TTS test: add --tts real"
+        if local:
+            return "tag E3 needs a cloud project (like E2): source loadtest/.env.e2 first"
+        if not has_key:
+            return "tag E3 needs TTS_API_KEY in the environment (add it to loadtest/.env.e2 and source it)"
+        if not has_voice:
+            return "tag E3 needs the shared voice: run prepare.py voice-create first (see README, section E3)"
+    elif tts == "real":
+        return "real TTS is only allowed with tag E3"
+    return None
 
-    backend_env = {
+
+def estimate_chars(levels: list[int], runs: int, ramp: int, measure: int) -> int:
+    """Worst case: all users speak during the whole run (also the ramp-up, which is billed too)."""
+    return round(sum(users * runs * (ramp + measure) / SECONDS_PER_REQUEST * CHARS_PER_REQUEST for users in levels))
+
+
+def confirm_cost(args) -> None:
+    estimate = estimate_chars(args.users, args.runs, args.ramp, args.measure)
+    print(f"Real Mistral TTS costs money. Estimate for all runs: about {estimate} characters "
+          f"(cap per series {args.max_chars_total}, per run {args.max_chars_run}).", flush=True)
+    if estimate > args.max_chars_total:
+        raise SystemExit("estimate is above --max-chars-total: use fewer users or runs, or raise the cap on purpose")
+    if not args.yes_cost and input("Type yes to continue: ").strip().lower() != "yes":
+        raise SystemExit("cancelled")
+
+
+def backend_environment(args, settings: dict, metrics_token: str) -> dict:
+    env = {
         **os.environ,
-        "TTS_PROVIDER": "mock",
-        "MOCK_TTS_FIRST_AUDIO_MS": str(args.mock_delay_ms),
-        "MOCK_TTS_CHUNK_MS": str(args.mock_chunk_ms),
         "RATE_LIMIT_TTS": args.rate_limit,
-        "TTS_QUOTA_CHARS_PER_MONTH": "0",  # never block a load test
         "DB_POOL_MAX": str(args.db_pool_max),  # explicit: goals.md wants the pool size in the report
         "DATABASE_URL": settings["DATABASE_URL"],
         "SUPABASE_URL": settings["SUPABASE_URL"],
     }
-    backend_env.pop("TTS_API_KEY", None)  # proves that the mock needs no Mistral key
+    if args.tts == "real":
+        for name in [k for k in env if k.startswith("MOCK_")]:
+            del env[name]
+        env.update({
+            "TTS_PROVIDER": "mistral",  # TTS_API_KEY stays in the environment
+            "TTS_QUOTA_CHARS_PER_MONTH": str(QUOTA_PER_USER),
+            "METRICS_TOKEN": metrics_token,  # without it /metrics stays closed
+        })
+    else:
+        env.update({
+            "TTS_PROVIDER": "mock",
+            "MOCK_TTS_FIRST_AUDIO_MS": str(args.mock_delay_ms),
+            "MOCK_TTS_CHUNK_MS": str(args.mock_chunk_ms),
+            "TTS_QUOTA_CHARS_PER_MONTH": "0",  # never block a load test
+        })
+        env.pop("TTS_API_KEY", None)  # proves that the mock needs no Mistral key
+    return env
+
+
+def check_mistral_health(port: int) -> None:
+    """The backend's /health asks Mistral (cheap call). Stops early if the key does not work."""
+    with urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=10) as response:
+        health = json.loads(response.read())
+    if health.get("status") != "ok":
+        raise SystemExit(f"Mistral health check failed: {health.get('status')} {health.get('message', '')}")
+
+
+def parse_counter(metrics_text: str, name: str) -> float | None:
+    for line in metrics_text.splitlines():
+        if line.startswith(name + " "):
+            return float(line.split()[-1])
+    return None
+
+
+def read_429_counter(port: int, token: str) -> float | None:
+    """mistral_429_total of the backend (/metrics needs the token). None if it cannot be read."""
+    request = urllib.request.Request(f"http://127.0.0.1:{port}/metrics", headers={"Authorization": f"Bearer {token}"})
+    try:
+        with urllib.request.urlopen(request, timeout=10) as response:
+            return parse_counter(response.read().decode(), "mistral_429_total")
+    except OSError:
+        return None
+
+
+def count_retries(log_path: str) -> int:
+    """How often the backend waited and retried because Mistral was busy (log lines 'retry 1/3')."""
+    with open(log_path, errors="replace") as f:
+        return sum(1 for line in f if re.search(r"Mistral busy, retry \d+/", line))
+
+
+class Watchdog(threading.Thread):
+    """Real TTS only: stops Locust if the run gets too expensive or Mistral fails too often."""
+
+    def __init__(self, settings: dict, user_ids: list[str], since, locust, max_chars_run: int):
+        super().__init__(daemon=True)
+        self.settings, self.user_ids, self.since = settings, user_ids, since
+        self.locust, self.max_chars_run = locust, max_chars_run
+        self.reason: str | None = None
+        self.stop = threading.Event()
+
+    def check(self) -> None:
+        reason = usage.abort_reason(usage.fetch_rows(self.settings, self.user_ids, self.since), self.max_chars_run)
+        if reason and not self.reason:
+            self.reason = reason
+            print(f"  ABORT ({reason}): stopping Locust", flush=True)
+            self.locust.terminate()
+
+    def run(self):
+        while not self.stop.wait(WATCHDOG_SECONDS):
+            try:
+                self.check()
+            except Exception as e:  # a failed check must not kill the run, the next one tries again
+                print(f"  watchdog check failed: {type(e).__name__}", flush=True)
+
+
+def utc(moment) -> str:
+    return moment.astimezone(datetime.timezone.utc).isoformat(timespec="seconds")
+
+
+def run_once(args, settings, users: int, run_no: int, run_dir: str) -> str | None:
+    """Runs one level once. Returns the abort reason (real TTS only) or None."""
+    real = args.tts == "real"
+    os.makedirs(run_dir, exist_ok=True)
+    tokens_path = os.path.join(run_dir, ".tokens.json")
+    prepare.prepare(settings, users, tokens_path)
+    user_ids = [t["user_id"] for t in read_json(tokens_path)]
+    if real:
+        prepare.assign_voice(settings, users)
+    metrics_token = secrets.token_hex(16)
+    backend_env = backend_environment(args, settings, metrics_token)
+    watchdog = run_start = run_end = counter_429 = None
     with open(os.path.join(run_dir, "backend.log"), "w") as backend_log, \
          open(os.path.join(run_dir, "locust.log"), "w") as locust_log:
         backend = subprocess.Popen(
@@ -146,6 +281,9 @@ def run_once(args, settings, users: int, run_no: int, run_dir: str) -> None:
         resources = ResourceLog(os.path.join(run_dir, "resources.csv"), backend.pid)
         try:
             wait_for(f"http://127.0.0.1:{args.port}/health")
+            if real:
+                check_mistral_health(args.port)
+                run_start = usage.db_now(settings)  # database clock, like created_at in tts_usage
             resources.start()
             spawn_rate = users / args.ramp
             locust = subprocess.Popen(
@@ -158,10 +296,25 @@ def run_once(args, settings, users: int, run_no: int, run_dir: str) -> None:
                                "LOADTEST_STATE_DIR": os.path.join(run_dir, "state")},
                 stdout=locust_log, stderr=subprocess.STDOUT)
             resources.locust_pid = locust.pid
+            if real:
+                watchdog = Watchdog(settings, user_ids, run_start, locust, args.max_chars_run)
+                watchdog.start()
             code = locust.wait()
+            if real:
+                run_end = usage.db_now(settings)
+                watchdog.stop.set()
+                try:
+                    watchdog.check()  # a last look, in case the problem came after the last check
+                except Exception as e:
+                    print(f"  last watchdog check failed: {type(e).__name__}", flush=True)
             isolation = verify_isolation(run_dir, tokens_path, args.port)
+            if real:
+                time.sleep(3)  # the backend writes the usage rows in the background
+                counter_429 = read_429_counter(args.port, metrics_token)  # before the backend stops
         finally:
             resources.stop.set()
+            if watchdog:
+                watchdog.stop.set()
             backend.terminate()
             try:
                 backend.wait(timeout=10)
@@ -170,8 +323,9 @@ def run_once(args, settings, users: int, run_no: int, run_dir: str) -> None:
             if os.path.exists(tokens_path):
                 os.remove(tokens_path)
 
+    aborted = watchdog.reason if watchdog else None
     meta = {
-        "tag": args.tag, "users": users, "run": run_no,
+        "tag": args.run_tag, "users": users, "run": run_no,
         "ramp_seconds": args.ramp, "measure_seconds": args.measure, "seed": args.seed,
         "mock_first_audio_ms": args.mock_delay_ms, "mock_chunk_ms": args.mock_chunk_ms,
         "rate_limit_tts": args.rate_limit, "locust_exit_code": code,
@@ -186,9 +340,26 @@ def run_once(args, settings, users: int, run_no: int, run_dir: str) -> None:
                   if is_local(settings["SUPABASE_URL"]) else
                   "backend (1 uvicorn worker) + load generator on THIS machine, database and auth in the Supabase cloud"),
     }
+    if real:
+        meta.update({
+            "tts": "real", "tts_model": backend_env.get("TTS_MODEL", "voxtral-mini-tts-3-0"),  # default of mistral_tts.py
+            "voice": "shared-clone",  # never the voice id
+            "max_chars_total": args.max_chars_total, "max_chars_run": args.max_chars_run,
+            "run_start": utc(run_start), "measure_start": utc(run_start + datetime.timedelta(seconds=args.ramp)),
+            "run_end": utc(run_end), "aborted": aborted,
+            "mock_first_audio_ms": None, "mock_chunk_ms": None,
+        })
+    else:
+        meta["tts"] = "mock"
     write_json(os.path.join(run_dir, "meta.json"), meta)
+    if real:
+        write_json(os.path.join(run_dir, "mistral_metrics.json"), {
+            "mistral_429_total": counter_429, "retries": count_retries(os.path.join(run_dir, "backend.log"))})
+        usage.report(settings, run_dir, user_ids, run_start, run_start + datetime.timedelta(seconds=args.ramp), run_end)
     print(f"  users={users} run={run_no}: locust exit code {code}, "
-          f"isolation violations {len(isolation['violations'])}", flush=True)
+          f"isolation violations {len(isolation['violations'])}"
+          + (f", ABORTED: {aborted}" if aborted else ""), flush=True)
+    return aborted
 
 
 def main() -> int:
@@ -204,28 +375,37 @@ def main() -> int:
     p.add_argument("--port", type=int, default=4455)
     p.add_argument("--db-pool-max", type=int, default=5, help="DB_POOL_MAX of the backend (written to meta.json)")
     p.add_argument("--db-note", default="", help="free text for meta.json, e.g. 'Free plan, Nano, eu-central-2'")
-    p.add_argument("--tag", default="E1", help="E1 = backend + Postgres container, E2 = Supabase cloud")
+    p.add_argument("--tag", default="E1", help="E1 = backend + Postgres container, E2 = Supabase cloud, "
+                                               "E3 = Supabase cloud + real Mistral TTS")
+    p.add_argument("--tts", choices=["mock", "real"], default="mock", help="real = Mistral Voxtral, costs money (E3)")
+    p.add_argument("--max-chars-total", type=int, default=80000, help="real TTS: refuse if the estimate is higher")
+    p.add_argument("--max-chars-run", type=int, default=15000, help="real TTS: abort a run above this many characters")
+    p.add_argument("--yes-cost", action="store_true", help="real TTS: do not ask for the interactive yes")
     p.add_argument("--out", help="result folder (default: loadtest/results/<tag>-<time>)")
     p.add_argument("--quick", action="store_true", help="short test run, 1 run per level, 10 s ramp, 30 s measurement")
     args = p.parse_args()
+    args.run_tag = args.tag  # name in the folder and in meta.json. The guards below use args.tag.
     if args.quick:
-        args.runs, args.ramp, args.measure, args.tag = 1, 10, 30, "quick"
+        args.runs, args.ramp, args.measure = 1, 10, 30
+        args.run_tag = f"quick-{args.tag}"
 
     out = args.out or os.path.join(ROOT, "loadtest", "results",
-                                   f"{args.tag}-{datetime.datetime.now():%Y%m%d-%H%M%S}")
+                                   f"{args.run_tag}-{datetime.datetime.now():%Y%m%d-%H%M%S}")
     settings = prepare.load_settings(ROOT)
-    local = is_local(settings["SUPABASE_URL"])
-    if args.tag.startswith("E2") and local:
-        raise SystemExit("tag E2 needs a cloud project: set SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, "
-                         "SUPABASE_SECRET_KEY and DATABASE_URL (see README, section E2)")
-    if args.tag.startswith("E1") and not local:
-        raise SystemExit("tag E1 is the local baseline, but SUPABASE_URL points to a cloud project: "
-                         "unset the variables or use --tag E2")
+    error = check_setup(args.tag, args.tts, is_local(settings["SUPABASE_URL"]),
+                        bool(os.getenv("TTS_API_KEY")), os.path.exists(prepare.VOICE_FILE))
+    if error:
+        raise SystemExit(error)
+    if args.tts == "real":
+        confirm_cost(args)
     total = len(args.users) * args.runs * (args.ramp + args.measure + 45) / 60
     print(f"results: {out}\nlevels {args.users}, {args.runs} run(s) each, about {total:.0f} minutes", flush=True)
     for users in args.users:
         for run_no in range(1, args.runs + 1):
-            run_once(args, settings, users, run_no, os.path.join(out, f"u{users:03d}-run{run_no}"))
+            if run_once(args, settings, users, run_no, os.path.join(out, f"u{users:03d}-run{run_no}")):
+                print("series stopped: the remaining runs are skipped")
+                print(f"Summary: python loadtest/summarize.py {out}")
+                return 1
     print(f"done. Summary: python loadtest/summarize.py {out}")
     return 0
 

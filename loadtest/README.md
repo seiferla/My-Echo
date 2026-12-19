@@ -2,7 +2,7 @@
 
 Method and limits: [docs/goals.md](../docs/goals.md), section "Load test method". Issue #218.
 The test measures **our own system** (backend, token check, database). Speech is a mock
-(`TTS_PROVIDER=mock`), so it costs nothing and needs no Mistral key.
+(`TTS_PROVIDER=mock`), so it costs nothing and needs no Mistral key. Only setup E3 uses real Mistral TTS.
 
 ## Setup E1 (this folder, as it is today)
 
@@ -46,6 +46,43 @@ python loadtest/prepare.py cleanup
 
 Do not use the machine for anything else during a run, and keep it awake.
 
+## Setup E3 (whole chain: Supabase cloud + real Mistral TTS)
+
+Like E2, but speech comes from **real Mistral Voxtral** with **one shared cloned voice** for all test users (goal G6).
+**This costs money.** Use your own voice sample (max 10 MB). `run_baseline.py` prints a cost estimate and asks for
+"yes", refuses above `--max-chars-total` (default 80000), and a watchdog stops a run above `--max-chars-run`
+(default 15000 characters) or when more than 20 % of the last 50 requests fail at Mistral. Each user also has a
+quota of 12000 characters per month as a last backstop (the backend counts all runs of the month together).
+
+```bash
+# 1. add TTS_API_KEY=<your Mistral key> to loadtest/.env.e2 (git-ignored), then load it
+set -a && source loadtest/.env.e2 && set +a
+# 2. clone the shared voice once (writes loadtest/.e3-voice.json, git-ignored)
+python loadtest/prepare.py voice-create my-voice.wav --name "loadtest shared voice" --consent-own-voice
+# 3. smoke test: 5 users, about 1 minute, not committed
+python loadtest/run_baseline.py --tag E3 --tts real --quick --users 5
+# 4. the series (note the time in UTC before you start, for the billing check)
+python loadtest/run_baseline.py --tag E3 --tts real --users 5 10 20 --runs 3 --ramp 30 --measure 180 --db-note "Free plan, Nano, eu-central-2"
+python loadtest/summarize.py loadtest/results/<folder printed at the end>
+# 5. characters of the test users since the series started (compare with Mistral billing)
+python loadtest/prepare.py usage-total --since 2026-12-20T09:00:00Z
+# 6. clean up
+python loadtest/prepare.py voice-delete      # deletes the voice at Mistral and the test users' voice rows
+python loadtest/prepare.py cleanup           # removes the test users (runs voice-delete first if needed)
+# 7. next day: compare the characters with the Mistral billing and fill in "Mistral billing check" in summary.md
+```
+
+- `run_baseline.py` refuses to start if tag, `--tts` and environment do not fit (E3 needs `--tts real`, a cloud
+  project, `TTS_API_KEY` and the voice file). Quick runs (`--quick`) are checked the same way and are saved as `quick-<tag>-...`.
+- Limits (at 20 users): p95 first audio byte (client) < 1500 ms, own errors < 1 %, p95 `/chats` < 300 ms, isolation 0.
+  Mistral errors (429, 5xx, network) are counted separately and are not part of the own error rate.
+- Per run, `tts_usage.json` has the server-side view (first audio p50/p95, errors by status, characters, max
+  concurrency) and `mistral_metrics.json` the backend's 429 counter and the retries. "Hidden 429" = Mistral said 429,
+  the backend retried and the user did not notice.
+- A run is invalid if it was aborted (`meta.json`: `aborted`) or `tts_usage.json` is missing.
+- Use the backend on `127.0.0.1` only. Never put the voice id, the API key or `.e3-voice.json` in a report or commit.
+- `voice-delete` refuses if a user who is not a load test user uses the same voice id.
+
 ## What a simulated user does
 
 1. Loads the chats once.
@@ -80,7 +117,8 @@ isolation check did not run for every user. `resources.csv` has CPU and memory o
 |---|---|
 | `run_baseline.py` | runs the levels, starts a fresh backend per run, writes `meta.json` (commit, machine, settings) |
 | `locustfile.py` | the simulated user |
-| `prepare.py` | test users, tokens, cleanup |
+| `prepare.py` | test users, tokens, cleanup; E3: shared voice (`voice-create`, `voice-delete`), `usage-total` |
+| `usage.py` | E3: reads `tts_usage` after a run, statistics and the watchdog rule |
 | `summarize.py` | median and range, limits, `summary.md` and `runs.csv` |
 | `test_loadtest.py` | tests for text mix and summary logic: `pytest loadtest` |
 | `results/` | one folder per series. Quick test runs (`quick-*`) are not committed |
