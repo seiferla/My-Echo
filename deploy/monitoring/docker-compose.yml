@@ -1,11 +1,14 @@
 # Prometheus for the myEcho backend. Separate from deploy/docker-compose.yml.
 # Start on the server (after deploy/monitoring/secrets/metrics_token exists), from the repo root:
 #   docker compose --env-file deploy/.env -f deploy/monitoring/docker-compose.yml up -d
+name: myecho-monitoring
+
 services:
   prometheus:
     image: prom/prometheus:v3.5.0
     container_name: myecho-prometheus
     restart: unless-stopped
+    mem_limit: 512m
     depends_on: [alertmanager]
     command:
       - --config.file=/etc/prometheus/prometheus.yml
@@ -33,7 +36,7 @@ services:
     command:
       - >-
         printf 'https://ntfy.sh/%s?template=alertmanager&priority=high' "$$NTFY_TOPIC" > /alertmanager/ntfy_url
-        && exec /bin/alertmanager --config.file=/etc/alertmanager/alertmanager.yml --storage.path=/alertmanager
+        && exec /bin/alertmanager --config.file=/etc/alertmanager/alertmanager.yml --storage.path=/alertmanager --cluster.listen-address=
     ports:
       - "127.0.0.1:9093:9093"  # UI only via SSH tunnel, never public
     volumes:
