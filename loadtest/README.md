@@ -22,9 +22,27 @@ python loadtest/summarize.py loadtest/results/<folder printed at the end>
 python loadtest/prepare.py cleanup                 # removes the test users again
 ```
 
-Stress levels for the tipping point: `--users 40 80 160`. Cloud database (setup E2): set `SUPABASE_URL`,
-`SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `DATABASE_URL` of a **separate test project** and use `--tag E2`.
-Check Supabase's terms for load tests first (ADR 0002).
+Stress levels for the tipping point: `--users 40 80 160`. For 40+ users raise `sign_in_sign_ups` in
+`supabase/config.toml` locally for the test (never commit it) and restart Supabase.
+
+## Setup E2 (Supabase cloud)
+
+Backend and Locust run on this machine, database and auth are in a **separate Supabase test project**
+(never production: `prepare.py cleanup` deletes every `*@loadtest.local` user). Check Supabase's terms for
+load tests first (ADR 0002). The network path (home network to the cloud) is part of the result, so write it in the report.
+
+```bash
+cp loadtest/.env.e2.example loadtest/.env.e2       # fill in the values of the TEST project; the file is git-ignored
+set -a && source loadtest/.env.e2 && set +a        # in the same shell as the next command
+python loadtest/run_baseline.py --tag E2 --db-note "Free plan, Nano, eu-central-2"
+python loadtest/prepare.py cleanup
+```
+
+- Apply the migrations to the test project first (`supabase db push` against it).
+- `run_baseline.py` refuses to start if the tag and the database do not match (E1 needs the local stack, E2 a cloud
+  project). `prepare.py` refuses a half-filled set of variables.
+- `--db-pool-max` (default 5) is set on the backend and written to `meta.json` with `--db-note`.
+- E2 levels: 5, 10, 20 only. Repeat at different times of day (shared hardware).
 
 Do not use the machine for anything else during a run, and keep it awake.
 

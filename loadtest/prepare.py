@@ -26,6 +26,9 @@ def load_settings(repo_root: str) -> dict:
     settings = {k: os.getenv(k) for k in keys}
     if all(settings.values()):
         return settings
+    if any(settings.values()):  # half a cloud setup must never be mixed with the local stack
+        missing = [k for k, v in settings.items() if not v]
+        raise SystemExit(f"incomplete settings: {', '.join(missing)} missing. Set all four or none.")
     out = subprocess.run(["npx", "--yes", "supabase", "status", "-o", "env"], cwd=repo_root,
                          capture_output=True, text=True, check=True).stdout
     status = {k: v.strip().strip('"')

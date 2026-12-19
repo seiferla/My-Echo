@@ -10,6 +10,8 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import locustfile  # noqa: E402
+import prepare  # noqa: E402
+import run_baseline  # noqa: E402
 import summarize  # noqa: E402
 
 
@@ -116,3 +118,28 @@ class TestCountCheck(unittest.TestCase):
 
     def test_an_extra_message_without_a_cut_off_put_is_a_violation(self):
         self.assertEqual(summarize.count_check(21, 20, False), "violation")
+
+
+class TestSetupGuards(unittest.TestCase):
+    def test_local_and_cloud_urls(self):
+        self.assertTrue(run_baseline.is_local("http://127.0.0.1:54321"))
+        self.assertTrue(run_baseline.is_local("http://localhost:54321"))
+        self.assertFalse(run_baseline.is_local("https://abc.supabase.co"))
+
+    def test_half_filled_settings_are_refused(self):
+        env = {"SUPABASE_URL": "https://abc.supabase.co", "SUPABASE_PUBLISHABLE_KEY": "",
+               "SUPABASE_SECRET_KEY": "", "DATABASE_URL": ""}
+        old = {k: os.environ.get(k) for k in env}
+        try:
+            os.environ["SUPABASE_URL"] = env["SUPABASE_URL"]
+            for k in ("SUPABASE_PUBLISHABLE_KEY", "SUPABASE_SECRET_KEY", "DATABASE_URL"):
+                os.environ.pop(k, None)
+            with self.assertRaises(SystemExit) as ctx:
+                prepare.load_settings(".")
+            self.assertIn("incomplete", str(ctx.exception))
+        finally:
+            for k, v in old.items():
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v

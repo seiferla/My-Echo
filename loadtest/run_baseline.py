@@ -117,6 +117,10 @@ def verify_isolation(run_dir: str, tokens_path: str, port: int) -> dict:
     return result
 
 
+def is_local(url: str) -> bool:
+    return url.startswith(("http://127.0.0.1", "http://localhost", "http://[::1]"))
+
+
 def run_once(args, settings, users: int, run_no: int, run_dir: str) -> None:
     os.makedirs(run_dir, exist_ok=True)
     tokens_path = os.path.join(run_dir, ".tokens.json")
@@ -129,6 +133,7 @@ def run_once(args, settings, users: int, run_no: int, run_dir: str) -> None:
         "MOCK_TTS_CHUNK_MS": str(args.mock_chunk_ms),
         "RATE_LIMIT_TTS": args.rate_limit,
         "TTS_QUOTA_CHARS_PER_MONTH": "0",  # never block a load test
+        "DB_POOL_MAX": str(args.db_pool_max),  # explicit: goals.md wants the pool size in the report
         "DATABASE_URL": settings["DATABASE_URL"],
         "SUPABASE_URL": settings["SUPABASE_URL"],
     }
@@ -174,7 +179,12 @@ def run_once(args, settings, users: int, run_no: int, run_dir: str) -> None:
         "git_commit": sh("git", "rev-parse", "HEAD"),
         "git_dirty": bool(sh("git", "status", "--porcelain", "--", "backend", "loadtest")),
         "python": sys.version.split()[0], "platform": platform.platform(), "cpu_count": os.cpu_count(),
-        "setup": "backend (1 uvicorn worker) + local Supabase Postgres container + load generator on the SAME machine",
+        "db_pool_max": args.db_pool_max,
+        "database": "local Supabase container" if is_local(settings["SUPABASE_URL"]) else "Supabase cloud",
+        "db_note": args.db_note,  # e.g. plan, compute size and region of the cloud project
+        "setup": ("backend (1 uvicorn worker) + local Supabase Postgres container + load generator on the SAME machine"
+                  if is_local(settings["SUPABASE_URL"]) else
+                  "backend (1 uvicorn worker) + load generator on THIS machine, database and auth in the Supabase cloud"),
     }
     write_json(os.path.join(run_dir, "meta.json"), meta)
     print(f"  users={users} run={run_no}: locust exit code {code}, "
@@ -192,6 +202,8 @@ def main() -> int:
     p.add_argument("--rate-limit", default="100000/minute", help="RATE_LIMIT_TTS during the test")
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--port", type=int, default=4455)
+    p.add_argument("--db-pool-max", type=int, default=5, help="DB_POOL_MAX of the backend (written to meta.json)")
+    p.add_argument("--db-note", default="", help="free text for meta.json, e.g. 'Free plan, Nano, eu-central-2'")
     p.add_argument("--tag", default="E1", help="E1 = backend + Postgres container, E2 = Supabase cloud")
     p.add_argument("--out", help="result folder (default: loadtest/results/<tag>-<time>)")
     p.add_argument("--quick", action="store_true", help="short test run, 1 run per level, 10 s ramp, 30 s measurement")
@@ -202,6 +214,13 @@ def main() -> int:
     out = args.out or os.path.join(ROOT, "loadtest", "results",
                                    f"{args.tag}-{datetime.datetime.now():%Y%m%d-%H%M%S}")
     settings = prepare.load_settings(ROOT)
+    local = is_local(settings["SUPABASE_URL"])
+    if args.tag.startswith("E2") and local:
+        raise SystemExit("tag E2 needs a cloud project: set SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, "
+                         "SUPABASE_SECRET_KEY and DATABASE_URL (see README, section E2)")
+    if args.tag.startswith("E1") and not local:
+        raise SystemExit("tag E1 is the local baseline, but SUPABASE_URL points to a cloud project: "
+                         "unset the variables or use --tag E2")
     total = len(args.users) * args.runs * (args.ramp + args.measure + 45) / 60
     print(f"results: {out}\nlevels {args.users}, {args.runs} run(s) each, about {total:.0f} minutes", flush=True)
     for users in args.users:
