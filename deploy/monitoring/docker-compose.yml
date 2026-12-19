@@ -5,17 +5,15 @@ name: myecho-monitoring
 
 services:
   prometheus:
-    image: prom/prometheus:latest
+    image: prom/prometheus:v3.5.0
     container_name: myecho-prometheus
     restart: unless-stopped
     mem_limit: 512m
-    depends_on: [alertmanager]
+    depends_on: [alertmanager, node-exporter]
     command:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.retention.time=15d
-    # Only the server itself (SSH tunnel), never public.
-    ports:
-      - "127.0.0.1:9090:9090"
+    # No published port: Grafana and Alertmanager reach Prometheus inside the Docker network.
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./alerts.yml:/etc/prometheus/alerts.yml:ro
@@ -26,7 +24,7 @@ services:
 
   # Sends firing/resolved alerts to ntfy. Gets only NTFY_TOPIC, not the whole .env.
   alertmanager:
-    image: prom/alertmanager:latest
+    image: prom/alertmanager:v0.35.1
     container_name: myecho-alertmanager
     restart: unless-stopped
     mem_limit: 128m
@@ -45,12 +43,58 @@ services:
     networks:
       - app
 
+  # Server resources (CPU, RAM, disk, network). Read-only view of the host, no public port.
+  node-exporter:
+    image: prom/node-exporter:v1.9.1
+    container_name: myecho-node-exporter
+    restart: unless-stopped
+    mem_limit: 64m
+    pid: host
+    command:
+      - --path.rootfs=/host
+      - --collector.disable-defaults
+      - --collector.cpu
+      - --collector.meminfo
+      - --collector.filesystem
+      - --collector.netdev
+      - --collector.loadavg
+      - --collector.uname
+    volumes:
+      - /:/host:ro,rslave
+    networks:
+      - app
+
+  # Dashboards (server resources + requests). Reads from Prometheus, stores nothing else.
+  # Open it through an SSH tunnel (port 3000), never public. Login: admin + GRAFANA_ADMIN_PASSWORD.
+  grafana:
+    image: grafana/grafana:12.4.17
+    container_name: myecho-grafana
+    restart: unless-stopped
+    mem_limit: 256m
+    depends_on: [prometheus]
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD missing - set it in deploy/.env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    networks:
+      - app
+
 networks:
   # The network of deploy/docker-compose.yml (project name "deploy"). Check: docker network ls
   app:
     external: true
     name: deploy_default
 
+
 volumes:
   prometheus_data:
   alertmanager_data:
+  grafana_data:
