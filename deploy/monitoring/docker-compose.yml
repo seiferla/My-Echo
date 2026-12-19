@@ -9,7 +9,7 @@ services:
     container_name: myecho-prometheus
     restart: unless-stopped
     mem_limit: 512m
-    depends_on: [alertmanager]
+    depends_on: [alertmanager, node-exporter]
     command:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.retention.time=15d
@@ -45,11 +45,33 @@ services:
     networks:
       - app
 
+  # Server resources (CPU, RAM, disk, network). Read-only view of the host, no public port.
+  node-exporter:
+    image: prom/node-exporter:v1.9.1
+    container_name: myecho-node-exporter
+    restart: unless-stopped
+    mem_limit: 64m
+    pid: host
+    command:
+      - --path.rootfs=/host
+      - --collector.disable-defaults
+      - --collector.cpu
+      - --collector.meminfo
+      - --collector.filesystem
+      - --collector.netdev
+      - --collector.loadavg
+      - --collector.uname
+    volumes:
+      - /:/host:ro,rslave
+    networks:
+      - app
+
 networks:
   # The network of deploy/docker-compose.yml (project name "deploy"). Check: docker network ls
   app:
     external: true
     name: deploy_default
+
 
 volumes:
   prometheus_data:

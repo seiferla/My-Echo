@@ -80,12 +80,24 @@ In the UI choose service `myecho-backend` and click *Find Traces*. To turn it of
 
 ## Monitoring + alerts
 
-Three parts, all free:
+**Where to look (through the SSH tunnel, see the tunnel line in the monitoring section):**
+- `http://localhost:9090`: Prometheus. Ports 9090 and 9093 are only open on the server.
+- `http://localhost:9090/targets`: all scrape targets, should be `UP`.
+- `http://localhost:9093`: Alertmanager, active alerts.
+- node-exporter (port 9100) has no public or tunnel port. Prometheus reads it inside Docker.
+
+**Server resources in Prometheus (paste into the query field):**
+- CPU used (%): `100 - (avg(rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100)`
+- RAM used (%): `100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)`
+- Disk used (%): `100 - (node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"} * 100)`
+
+Four parts, all free:
 
 | Part | Checks | Alarm via |
 |---|---|---|
 | **Gatus** (container `myecho-gatus`, config `gatus/config.yaml`) | public `/health` + TLS certificate, backend direct, Mistral, Supabase | ntfy push |
 | **Prometheus + Alertmanager** (deploy/monitoring/) | request spikes (RequestSpike, TtsRequestSpike) | ntfy push (same topic) |
+| **Prometheus + node-exporter** (deploy/monitoring/) | server CPU, RAM, disk, network (dashboard only, no alarm yet) | — |
 | **heartbeat.sh** (cron, every minute) | whole VM down, or `/health` fails | healthchecks.io (e-mail/push) |
 
 Gatus checks every 30 s and alarms after 4 failed checks in a row (~2 min), also for Mistral
