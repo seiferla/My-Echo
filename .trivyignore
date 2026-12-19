@@ -1,0 +1,12 @@
+# Accepted Trivy findings (used by .github/workflows/trivy.yml).
+#
+# Rules:
+# - One finding per line: the ID, then an expiry date.
+#     CVE-2026-12345 exp:2027-01-31
+# - Every entry MUST have "exp:YYYY-MM-DD". The workflow fails without it.
+#   After the date Trivy reports the finding again, so nobody forgets it.
+# - Write a comment line ABOVE the entry: why is it safe, who decided, link to
+#   the ticket. Example:
+#     # Not reachable: we do not use the affected function. Lars, 2026-12-18.
+#
+# This file is empty on purpose. Prefer fixing the dependency.

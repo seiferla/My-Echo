@@ -1,6 +1,6 @@
 name: Trivy security scan
 
-# Finds known vulnerabilities (CVEs) in our dependencies and Docker image.
+# Finds known vulnerabilities (CVEs) in our dependencies and Docker images.
 #
 # Goal: do not wait for Dependabot. Trivy uses its own vulnerability database,
 # which updates several times a day.
@@ -12,11 +12,15 @@ name: Trivy security scan
 # - Job "filesystem": lockfiles (package-lock.json in root and mobile-app,
 #   backend/uv.lock).
 # - Job "image": the backend Docker image (base image + installed packages).
-# NOT covered: the Node.js version from actions/setup-node. It is not in a
-# lockfile. Watch Node.js security releases separately.
+# - Job "compose-images": every third-party image in deploy/docker-compose.yml
+#   (read from the file, so a new image is scanned automatically)
+#   (report only, does not fail).
+# - Job "node-pins": Trivy cannot see the Node.js version from setup-node.
+#   This job compares our pinned Node versions with the newest release.
 #
-# Fails only for HIGH / CRITICAL findings that already have a fix.
+# Lockfiles and backend image fail for HIGH / CRITICAL findings that already have a fix.
 # A finding without a fix cannot be solved by us, so it would only create noise.
+# Accepted findings go into .trivyignore (every entry needs an expiry date).
 on:
   pull_request:
   push:
@@ -28,7 +32,7 @@ on:
 # Only one run per branch at a time; cancel older runs.
 concurrency:
   group: trivy-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -41,6 +45,14 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
+      - name: Check .trivyignore (every entry needs an expiry date)
+        run: |
+          bad=$(grep -vE '^\s*(#|$)' .trivyignore | grep -v 'exp:' || true)
+          if [ -n "$bad" ]; then
+            echo "::error file=.trivyignore::Entries without exp:YYYY-MM-DD: $bad"
+            exit 1
+          fi
+
       - name: Scan lockfiles
         # Pinned to a commit (v0.36.0): a moving tag could be replaced
         # by someone else and would then run in our pipeline.
@@ -51,6 +63,7 @@ jobs:
           scanners: vuln
           severity: HIGH,CRITICAL
           ignore-unfixed: true
+          trivyignores: .trivyignore
           skip-dirs: .claude,node_modules,.venv
           format: table
           exit-code: "1"
@@ -72,5 +85,83 @@ jobs:
           scanners: vuln
           severity: HIGH,CRITICAL
           ignore-unfixed: true
+          trivyignores: .trivyignore
           format: table
           exit-code: "1"
+
+  compose-images-list:
+    name: List compose images
+    runs-on: ubuntu-latest
+    outputs:
+      images: ${{ steps.list.outputs.images }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Read images from docker-compose.yml
+        id: list
+        # Only "image:" lines. Our own backend uses "build:" and is scanned
+        # in the job "image".
+        run: |
+          images=$(grep -E '^\s+image:' deploy/docker-compose.yml \
+            | awk '{print $2}' | jq -R -s -c 'split("\n") | map(select(length > 0))')
+          echo "Images: $images"
+          if [ "$images" = "[]" ]; then
+            echo "::error::No images found in deploy/docker-compose.yml"
+            exit 1
+          fi
+          echo "images=$images" >> "$GITHUB_OUTPUT"
+
+  compose-images:
+    name: Image ${{ matrix.image }}
+    needs: compose-images-list
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false # one bad image must not hide the others
+      matrix:
+        image: ${{ fromJSON(needs.compose-images-list.outputs.images) }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Scan image
+        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8
+        with:
+          image-ref: ${{ matrix.image }}
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          trivyignores: .trivyignore
+          format: table
+          output: trivy-report.txt
+          # Report only: third-party images, we cannot rebuild them. Fixes arrive when deploy pulls a newer upstream image.
+          exit-code: "0"
+
+      - name: Show findings in job summary
+        if: always()
+        run: |
+          if [ -f trivy-report.txt ]; then
+            {
+              echo "### ${{ matrix.image }}"
+              echo '```'
+              cat trivy-report.txt
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  node-pins:
+    name: Node.js version pins
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      # Pull requests: only a warning (the outside world changed, not the PR).
+      # Daily run and manual run: fail, so the alert is visible.
+      - name: Compare pinned Node versions with the newest release
+        run: |
+          strict=""
+          if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            strict="--strict"
+          fi
+          python3 .github/scripts/check-node-pins.py $strict
