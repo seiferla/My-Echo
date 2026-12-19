@@ -16,6 +16,11 @@
 {$DOMAIN} {
 	encode zstd gzip
 
+	# /metrics is only for Prometheus inside the Docker network (backend:4444), never public.
+	# Prometheus does not go through Caddy, so this does not affect the monitoring stack.
+	@metrics path /metrics /metrics/*
+	respond @metrics 404
+
 	# Do not buffer the audio stream: first audio bytes must reach the app at once.
 	reverse_proxy backend:4444 {
 		flush_interval -1
