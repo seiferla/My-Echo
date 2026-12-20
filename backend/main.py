@@ -11,6 +11,7 @@ import httpx
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
+from prometheus_client import Histogram
 from prometheus_fastapi_instrumentator import Instrumentator
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.util import get_remote_address
@@ -180,6 +181,15 @@ def _schedule_usage(row: dict) -> None:
     task.add_done_callback(_usage_tasks.discard)
 
 
+# Time from request start to the first audio chunk. The only label is the provider: never a user id.
+TTS_FIRST_AUDIO = Histogram(
+    "tts_first_audio_seconds",
+    "Time from request start to the first audio chunk",
+    ["provider"],
+    buckets=(0.1, 0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 5.0, 10.0),
+)
+
+
 async def _metered(
     source: AsyncIterator[bytes], user_id: str, provider: str, voice_id: str | None, chars: int,
 ) -> AsyncIterator[bytes]:
@@ -193,7 +203,9 @@ async def _metered(
         async with aclosing(source) as audio:
             async for chunk in audio:
                 if first_audio_ms is None:
-                    first_audio_ms = int((time.monotonic() - t_start) * 1000)
+                    first_audio = time.monotonic() - t_start
+                    first_audio_ms = int(first_audio * 1000)
+                    TTS_FIRST_AUDIO.labels(provider=provider).observe(first_audio)
                 sent += len(chunk)
                 yield chunk
     except httpx.HTTPStatusError as e:
