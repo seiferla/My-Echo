@@ -574,9 +574,10 @@ class TestFirstAudioMetric(unittest.IsolatedAsyncioTestCase):
             yield b""  # makes this an async generator
 
         before = self._count("mock")
+        stream = source()  # created outside the assertRaises block: only _run may raise
 
         with self.assertRaises(httpx.ReadError):
-            await self._run(source(), "mock")
+            await self._run(stream, "mock")
 
         self.assertEqual(self._count("mock"), before)
 
