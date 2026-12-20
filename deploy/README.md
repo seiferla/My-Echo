@@ -91,6 +91,7 @@ In the UI choose service `myecho-backend` and click *Find Traces*. To turn it of
 - CPU used (%): `100 - (avg(rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100)`
 - RAM used (%): `100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)`
 - Disk used (%): `100 - (node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"} * 100)`
+- Time to first audio (s, average over 5 min): `sum(rate(tts_first_audio_seconds_sum[5m])) / sum(rate(tts_first_audio_seconds_count[5m]))`. The histogram `tts_first_audio_seconds` has one label, `provider`, and counts only requests of signed-in users that really got audio.
 
 Five parts, all free:
 
@@ -99,7 +100,7 @@ Five parts, all free:
 | **Gatus** (container `myecho-gatus`, config `gatus/config.yaml`) | public `/health` + TLS certificate, backend direct, Mistral, Supabase | ntfy push |
 | **Prometheus + Alertmanager** (deploy/monitoring/) | request spikes (RequestSpike, TtsRequestSpike) | ntfy push (same topic) |
 | **Prometheus + node-exporter** (deploy/monitoring/) | server CPU, RAM, disk, network (dashboard only, no alarm yet) | — |
-| **Grafana** (deploy/monitoring/) | dashboard "myEcho - server and requests": CPU, RAM, disk, network, requests, errors, latency | — |
+| **Grafana** (deploy/monitoring/) | dashboard "myEcho - server and requests": CPU, RAM, disk, network, requests, errors, latency, time to first audio | — |
 | **heartbeat.sh** (cron, every minute) | whole VM down, or `/health` fails | healthchecks.io (e-mail/push) |
 
 Gatus checks every 30 s and alarms after 4 failed checks in a row (~2 min), also for Mistral

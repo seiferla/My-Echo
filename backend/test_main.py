@@ -543,6 +543,67 @@ class TestMetrics(unittest.TestCase):
         self.assertIn(b"mistral_429_total", generate_latest())
 
 
+class TestFirstAudioMetric(unittest.IsolatedAsyncioTestCase):
+    """The tts_first_audio_seconds histogram is filled only when a first audio chunk arrived."""
+
+    @staticmethod
+    def _count(provider):
+        from prometheus_client import REGISTRY
+        return REGISTRY.get_sample_value("tts_first_audio_seconds_count", {"provider": provider}) or 0
+
+    async def _run(self, source, provider):
+        import main
+        with patch.object(main, "_schedule_usage"):  # no database needed
+            async for _ in main._metered(source, "user", provider, None, 1):
+                pass
+
+    async def test_count_grows_for_the_right_provider(self):
+        async def source():
+            yield b"audio"
+
+        mock_before, mistral_before = self._count("mock"), self._count("mistral")
+
+        await self._run(source(), "mock")
+
+        self.assertEqual(self._count("mock"), mock_before + 1)
+        self.assertEqual(self._count("mistral"), mistral_before)
+
+    async def test_count_does_not_grow_when_the_stream_fails_before_audio(self):
+        async def source():
+            raise httpx.ReadError("connection lost")
+            yield b""  # makes this an async generator
+
+        before = self._count("mock")
+        stream = source()  # created outside the assertRaises block: only _run may raise
+
+        with self.assertRaises(httpx.ReadError):
+            await self._run(stream, "mock")
+
+        self.assertEqual(self._count("mock"), before)
+
+    async def test_count_does_not_grow_for_empty_audio(self):
+        async def source():
+            return
+            yield b""  # makes this an async generator
+
+        before = self._count("mock")
+
+        await self._run(source(), "mock")
+
+        self.assertEqual(self._count("mock"), before)
+
+    async def test_metric_is_exposed_at_metrics_without_a_user_label(self):
+        from prometheus_client import generate_latest
+
+        async def source():
+            yield b"audio"
+
+        await self._run(source(), "mock")
+
+        lines = [l for l in generate_latest().decode().splitlines() if l.startswith("tts_first_audio_seconds_count")]
+        self.assertEqual(lines and lines[0].split("{")[1].split("}")[0], 'provider="mock"')
+
+
 class TestWarmup(unittest.IsolatedAsyncioTestCase):
     """Tests for warm_up()."""
 
