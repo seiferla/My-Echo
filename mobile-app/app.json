@@ -45,23 +45,10 @@
         }
       ],
       [
-        "react-native-vosk",
-        {
-          "iOSMicrophonePermission": "myEcho braucht Zugriff auf das Mikrofon, um Sprache zu erkennen."
-        }
-      ],
-      [
-        "llama.rn",
-        {
-          "enableOpenCLAndHexagon": false
-        }
-      ],
-      [
         "expo-build-properties",
         {
           "android": {
-            "windowSoftInputMode": "adjustResize",
-            "extraProguardRules": "-dontwarn java.awt.**\n-dontwarn com.sun.jna.**"
+            "windowSoftInputMode": "adjustResize"
           }
         }
       ],
