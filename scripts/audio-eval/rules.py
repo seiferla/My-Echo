@@ -7,7 +7,8 @@ import numpy as np
 
 SEED = 1234
 STAGE = "pipeline"  # the primary stage: what Mistral would get
-FILTERS = ["afftdn_mild", "afftdn", "dfn_mild", "dfn_full", "afftdn_floor"]
+# dfn_prod was added after the decision; the rule itself is unchanged.
+FILTERS = ["afftdn_mild", "afftdn", "dfn_mild", "dfn_full", "afftdn_floor", "dfn_prod"]
 
 
 def speaker_means(rows: list[dict], set_: str, level, variant: str, measure: str, stage: str = STAGE) -> dict:

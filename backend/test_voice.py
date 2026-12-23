@@ -25,6 +25,10 @@ PREPARED = audio_prep.PreparedSample(
 real_prepare = audio_prep.prepare  # kept before the tests patch it
 
 
+def setUpModule():
+    unittest.enterModuleContext(patch.dict(os.environ, {"VOICE_DENOISE": "off"}))
+
+
 class _VoiceTestCase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

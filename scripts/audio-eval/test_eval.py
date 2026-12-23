@@ -48,6 +48,18 @@ def test_filters_keep_length_and_time(variant):
     assert abs(filters.delay(audio, out)) <= 1
 
 
+def test_pipeline_uses_the_noise_removal_only_on_request():
+    if not data.ROOT.joinpath("mls").exists() or not filters.DEEP_FILTER.exists():
+        pytest.skip("run download.py first")
+    clip = data.load_healthy()[0]
+    audio = filters.decode(clip.audio[:5 * clip.rate], clip.rate)
+    off, sample_off = filters.pipeline(audio)
+    on, sample_on = filters.pipeline(audio, denoise=True)
+    assert (sample_off.denoised, sample_on.denoised) == (False, True)
+    assert len(on) == len(off)
+    assert abs(filters.delay(off, on)) <= 1
+
+
 def nsp(rate, samples, sda_size=None):
     header = b"Jan 13 09:41:27 2000" + struct.pack("<III", rate, len(samples), 0)
     body = np.asarray(samples, dtype="<i2").tobytes()

@@ -1,11 +1,13 @@
 """Prepares the uploaded voice files before they are sent to Mistral for voice cloning.
 
 Mistral accepts only one sample, MP3 or WAV with at most 30 s. This module decodes every upload
-(audio_decode.py), shortens long pauses, cuts the length, sets the level and joins the files.
+(audio_decode.py), shortens long pauses, cuts the length, removes noise, sets the level and joins the files.
 
-Privacy: the audio is never kept and never logged. The temp file for the decoder is deleted right away.
-The voice may be breathy, weak or creaky, so nothing here changes the timbre:
-no compressor, no noise removal. Only a 70 Hz high-pass and one constant gain.
+Privacy: the audio is never kept and never logged. The temp files for the decoder and the noise filter
+are deleted right away.
+The voice may be breathy, weak or creaky, so the timbre should not change: no compressor, only a 70 Hz
+high-pass, one constant gain and a mild noise removal (DeepFilterNet3, at most 12 dB, see ADR 0004).
+The noise removal is optional: if it fails, the sample is used unfiltered. VOICE_DENOISE=off disables it.
 """
 import asyncio
 import io
@@ -14,6 +16,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import wave
 from dataclasses import dataclass
 
@@ -31,8 +34,14 @@ PAD_SECONDS = 0.3
 DECODE_TIMEOUT = 20.0
 TARGET_SPEECH_DBFS = -20.0
 PEAK_LIMIT_DBFS = -1.5
+DENOISE_LIMIT_DB = 12  # the most the noise filter may attenuate
+DENOISE_TIMEOUT = 20.0  # for all files together
+MAX_SPEECH_DROP_DB = 6.0  # a filter that makes speech this much quieter took voice for noise
 
 _DECODER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "audio_decode.py")
+_DEEP_FILTER = "/usr/local/bin/deep-filter"
+_DENOISE_RATE = 2 * SAMPLE_RATE  # DeepFilterNet3 works on 48 kHz
+_DENOISE_TAIL = SAMPLE_RATE // 10  # 100 ms of zeros: with -D the filter returns 30 ms less audio
 
 _WIN = SAMPLE_RATE * 30 // 1000  # analysis window: 30 ms
 _HOP = SAMPLE_RATE * 10 // 1000  # step: 10 ms
@@ -71,6 +80,8 @@ class PreparedSample:
     snr_db: float | None  # of the noisiest file
     gain_db: float  # the largest gain of one file
     files: int
+    denoised: bool = False
+    denoise_seconds: float = 0.0
 
 
 def decode(data: bytes) -> np.ndarray:
@@ -205,15 +216,76 @@ def _snr_db(power: np.ndarray, speech: np.ndarray) -> float | None:
     return float(10 * np.log10(power[speech].mean() / noise.mean()))
 
 
-def _to_wav(audio: np.ndarray) -> bytes:
+def _to_wav(audio: np.ndarray, rate: int = SAMPLE_RATE) -> bytes:
     pcm = np.clip(np.round(audio * 32767), -32768, 32767).astype("<i2")
     buffer = io.BytesIO()
     with wave.open(buffer, "wb") as wav:
         wav.setnchannels(1)
         wav.setsampwidth(2)
-        wav.setframerate(SAMPLE_RATE)
+        wav.setframerate(rate)
         wav.writeframes(pcm.tobytes())
     return buffer.getvalue()
+
+
+def _upsample(audio: np.ndarray) -> np.ndarray:
+    """Exact resampling to the double rate (FFT)."""
+    spectrum = np.fft.rfft(audio)
+    if len(audio) % 2 == 0:
+        spectrum[-1] /= 2  # the Nyquist bin is split between the positive and negative frequency
+    return 2 * np.fft.irfft(spectrum, 2 * len(audio))
+
+
+def _downsample(audio: np.ndarray) -> np.ndarray:
+    """The inverse of _upsample: half the rate, for an even number of samples."""
+    length = len(audio) // 2
+    spectrum = np.fft.rfft(audio)[:length // 2 + 1]
+    if length % 2 == 0:
+        spectrum[-1] = 2 * spectrum[-1].real
+    return np.fft.irfft(spectrum, length) / 2
+
+
+def _deep_filter(audio: np.ndarray, path: str, timeout: float) -> np.ndarray:
+    """One part through DeepFilterNet3. Returns as many samples as `audio` has."""
+    upsampled = _upsample(np.concatenate([audio, np.zeros(_DENOISE_TAIL)]))
+    scale = max(1.0, float(np.max(np.abs(upsampled))) / 0.99)  # PCM16 must not clip
+    with open(path, "wb") as file:
+        file.write(_to_wav(upsampled / scale, _DENOISE_RATE))
+    folder, name = os.path.split(path)
+    out = os.path.join(folder, "out")
+    # env: the filter must not see any secret of the backend. One thread: speech streaming keeps its CPU.
+    subprocess.run(
+        [_DEEP_FILTER, "-D", "-a", str(DENOISE_LIMIT_DB), "-o", out, path],
+        check=True, capture_output=True, timeout=timeout, env={"RAYON_NUM_THREADS": "1"},
+    )
+    with wave.open(os.path.join(out, name), "rb") as wav:
+        if (wav.getnchannels(), wav.getsampwidth(), wav.getframerate()) != (1, 2, _DENOISE_RATE):
+            raise ValueError("unexpected format")
+        result = np.frombuffer(wav.readframes(wav.getnframes()), "<i2") / 32767 * scale
+    if len(result) < 2 * len(audio):
+        raise ValueError("output too short")
+    result = result[:len(upsampled)]
+    return _downsample(np.pad(result, (0, len(upsampled) - len(result))))[:len(audio)]
+
+
+def _denoise(parts: list[np.ndarray]) -> list[np.ndarray] | None:
+    """Removes noise from all parts. None if one of them fails: all or nothing."""
+    deadline = time.monotonic() + DENOISE_TIMEOUT
+    try:
+        with tempfile.TemporaryDirectory() as folder:
+            return [
+                _deep_filter(part, os.path.join(folder, f"part{number}.wav"), max(0.0, deadline - time.monotonic()))
+                for number, part in enumerate(parts, 1)
+            ]
+    except Exception as e:  # the filter is optional: it must never make an upload fail
+        # No stderr and no exception text in the log: they can contain data of the user's file.
+        logger.warning(
+            "noise removal failed: error=%s, returncode=%s", type(e).__name__, getattr(e, "returncode", None),
+        )
+        return None
+
+
+def _speech_dbfs(audio: np.ndarray, mask: np.ndarray) -> float:
+    return float(10 * np.log10(max(np.mean(np.square(audio[mask])), 1e-12)))
 
 
 def _prepare(files: list[bytes]) -> PreparedSample:
@@ -242,6 +314,22 @@ def _prepare(files: list[bytes]) -> PreparedSample:
     if speech_seconds < MIN_SPEECH_SECONDS:
         raise SampleError("too_little_speech")
 
+    # Only here, on at most 25 s: detection, trimming and snr_db use the unfiltered audio.
+    denoised, denoise_seconds = False, 0.0
+    if os.environ.get("VOICE_DENOISE", "on").lower() != "off":
+        start = time.monotonic()
+        filtered = _denoise([result for result, _ in parts])
+        if filtered is not None:
+            if all(
+                _speech_dbfs(new, mask) >= _speech_dbfs(old, mask) - MAX_SPEECH_DROP_DB
+                for new, (old, mask) in zip(filtered, parts)
+            ):
+                parts = [(new, mask) for new, (_, mask) in zip(filtered, parts)]
+                denoised = True
+            else:
+                logger.warning("noise removal discarded: the speech got too quiet")
+        denoise_seconds = time.monotonic() - start
+
     # Recordings have different levels, so every file gets its own constant gain.
     # The gain also keeps the peak of every part, and so of the sample, at or below PEAK_LIMIT_DBFS.
     levels, gains, pieces = [], [], []
@@ -264,6 +352,8 @@ def _prepare(files: list[bytes]) -> PreparedSample:
         snr_db=min((snr for snr in snrs if snr is not None), default=None),
         gain_db=max(gains),
         files=len(files),
+        denoised=denoised,
+        denoise_seconds=denoise_seconds,
     )
 
 
@@ -281,6 +371,8 @@ def prepare_sync(files: list[bytes]) -> PreparedSample:
         if sample.snr_db is not None:
             span.set_attribute("audio.snr_db", sample.snr_db)
         span.set_attribute("audio.gain_db", sample.gain_db)
+        span.set_attribute("audio.denoised", int(sample.denoised))
+        span.set_attribute("audio.denoise_seconds", sample.denoise_seconds)
         return sample
 
 

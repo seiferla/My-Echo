@@ -4,6 +4,7 @@ import io
 import os
 import struct
 import subprocess
+import sys
 import tempfile
 import time
 import unittest
@@ -18,6 +19,7 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 
 import audio_decode
 import audio_prep
+from testutils import MARKER
 
 RATE = audio_prep.SAMPLE_RATE
 # format: (container, codec)
@@ -25,6 +27,11 @@ CODECS = {
     "m4a": ("ipod", "aac"), "mp3": ("mp3", "libmp3lame"), "ogg": ("ogg", "libopus"),
     "flac": ("flac", "flac"), "mp4": ("mp4", "aac"),
 }
+
+
+def setUpModule():
+    # The noise filter is off, except in TestDenoise.
+    unittest.enterModuleContext(patch.dict(os.environ, {"VOICE_DENOISE": "off"}))
 
 
 # --- Signals -------------------------------------------------------------------
@@ -594,7 +601,7 @@ class TestSpan(unittest.TestCase):
             set(span.attributes),
             {
                 "audio.files", "audio.source_seconds", "audio.seconds", "audio.speech_seconds",
-                "audio.snr_db", "audio.gain_db",
+                "audio.snr_db", "audio.gain_db", "audio.denoised", "audio.denoise_seconds",
             },
         )
         self.assertTrue(all(type(v) in (int, float) for v in span.attributes.values()), dict(span.attributes))
@@ -610,6 +617,149 @@ class TestSpan(unittest.TestCase):
 
         (span,) = self.exporter.get_finished_spans()
         self.assertEqual((span.events, dict(span.attributes), span.status.description), ((), {}, None))
+
+
+# Start of every fake filter: reads the input like deep-filter and, like it, returns 30 ms less.
+FAKE_FILTER = f"""#!{sys.executable}
+import array, os, signal, sys, time, wave
+out, path = sys.argv[-2], sys.argv[-1]
+with wave.open(path, "rb") as wav:
+    samples = array.array("h", wav.readframes(wav.getnframes()))[:-1440]
+
+def save(samples, rate=48000):
+    os.makedirs(out, exist_ok=True)
+    with wave.open(os.path.join(out, os.path.basename(path)), "wb") as wav:
+        wav.setnchannels(1)
+        wav.setsampwidth(2)
+        wav.setframerate(rate)
+        wav.writeframes(samples.tobytes())
+"""
+
+
+class TestDenoise(unittest.TestCase):
+    """The noise filter is replaced by small scripts."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = folder.name
+        self.data = write_wav(recording(silence(1), speech(4), silence(1)))
+        self.unfiltered = audio_prep.prepare_sync([self.data])
+        patcher = patch.dict(os.environ, {"VOICE_DENOISE": "on"})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def filter_script(self, code: str) -> str:
+        path = os.path.join(self.folder, "deep-filter")
+        with open(path, "w") as file:
+            file.write(FAKE_FILTER + code)
+        os.chmod(path, 0o755)
+        return path
+
+    def run_filter(self, code: str, files: list[bytes] | None = None) -> audio_prep.PreparedSample:
+        with patch.object(audio_prep, "_DEEP_FILTER", self.filter_script(code)):
+            return audio_prep.prepare_sync(files or [self.data])
+
+    def assert_unfiltered(self, sample: audio_prep.PreparedSample):
+        self.assertFalse(sample.denoised)
+        self.assertEqual(sample.wav, self.unfiltered.wav)
+
+    def test_a_pass_through_filter_keeps_length_and_time(self):
+        sample = self.run_filter("save(samples)")
+
+        self.assertTrue(sample.denoised)
+        self.assertGreater(sample.denoise_seconds, 0)
+        audio, expected = read_wav(sample.wav)[3], read_wav(self.unfiltered.wav)[3]
+        self.assertEqual(len(audio), len(expected))
+        self.assertLess(np.max(np.abs(audio - expected)), 0.002)  # a shift by one sample would be larger
+
+    def test_the_filtered_audio_is_used(self):
+        sample = self.run_filter("save(array.array('h', (-x for x in samples)))")
+
+        self.assertTrue(sample.denoised)
+        audio, expected = read_wav(sample.wav)[3], read_wav(self.unfiltered.wav)[3]
+        self.assertLess(np.max(np.abs(audio + expected)), 0.002)
+
+    def test_every_failure_gives_the_unfiltered_sample(self):
+        cases = {
+            "exit 1": "sys.exit(1)",
+            "crash": "os.kill(os.getpid(), signal.SIGSEGV)",
+            "no output": "",
+            "corrupt WAV": "save(samples)\nopen(os.path.join(out, os.path.basename(path)), 'wb').write(b'junk')",
+            "wrong rate": "save(samples, 24000)",
+            "short output": "save(samples[:len(samples) // 2])",
+            "speech 20 dB quieter": "save(array.array('h', (x // 10 for x in samples)))",
+        }
+        for name, code in cases.items():
+            with self.subTest(name=name), self.assertLogs("myecho.audio", "WARNING"):
+                self.assert_unfiltered(self.run_filter(code))
+
+    def test_a_missing_binary_gives_the_unfiltered_sample(self):
+        with patch.object(audio_prep, "_DEEP_FILTER", os.path.join(self.folder, "missing")), \
+                self.assertLogs("myecho.audio", "WARNING") as logs:
+            self.assert_unfiltered(audio_prep.prepare_sync([self.data]))
+
+        self.assertIn("error=FileNotFoundError", logs.output[0])
+
+    def test_a_timeout_gives_the_unfiltered_sample(self):
+        with patch.object(audio_prep, "DENOISE_TIMEOUT", 0.5), self.assertLogs("myecho.audio", "WARNING") as logs:
+            self.assert_unfiltered(self.run_filter("time.sleep(10)"))
+
+        self.assertIn("error=TimeoutExpired", logs.output[0])
+
+    def test_one_failed_file_leaves_all_files_unfiltered(self):
+        files = [self.data, self.data]
+        with patch.dict(os.environ, {"VOICE_DENOISE": "off"}):
+            expected = audio_prep.prepare_sync(files).wav
+
+        with self.assertLogs("myecho.audio", "WARNING"):
+            sample = self.run_filter(
+                "if path.endswith('part2.wav'): sys.exit(1)\nsave(array.array('h', (-x for x in samples)))", files,
+            )
+
+        self.assertFalse(sample.denoised)
+        self.assertEqual(sample.wav, expected)
+
+    def test_off_never_starts_the_filter(self):
+        marker = os.path.join(self.folder, "started")
+
+        with patch.dict(os.environ, {"VOICE_DENOISE": "off"}):
+            sample = self.run_filter(f"open({marker!r}, 'w')\nsave(samples)")
+
+        self.assert_unfiltered(sample)
+        self.assertEqual(sample.denoise_seconds, 0.0)
+        self.assertFalse(os.path.exists(marker))
+
+    def test_the_filter_sees_no_secrets(self):
+        with patch.dict(os.environ, {"DATABASE_URL": "secret"}):
+            sample = self.run_filter("if 'DATABASE_URL' in os.environ: sys.exit(1)\nsave(samples)")
+
+        self.assertTrue(sample.denoised)
+
+    def test_stderr_is_not_logged(self):
+        with self.assertLogs("myecho.audio", "WARNING") as logs:
+            self.run_filter(f"print({MARKER!r}, file=sys.stderr)\nsys.exit(2)")
+
+        self.assertIn("returncode=2", logs.output[0])
+        self.assertNotIn(MARKER, "".join(logs.output))
+
+    def test_no_temp_files_are_left(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(tempfile, "tempdir", folder):
+            self.run_filter("save(samples)")
+            with self.assertLogs("myecho.audio", "WARNING"):
+                self.run_filter("save(samples)\nsys.exit(1)")
+
+            self.assertEqual(os.listdir(folder), [])
+
+    def test_up_and_down_sampling_is_exact(self):
+        for length in (1000, 1001):
+            with self.subTest(length=length):
+                audio = np.random.default_rng(5).standard_normal(length)
+
+                upsampled = audio_prep._upsample(audio)
+
+                np.testing.assert_allclose(upsampled[::2], audio, atol=0.1)
+                np.testing.assert_allclose(audio_prep._downsample(upsampled), audio, atol=1e-9)
 
 
 class TestAsync(unittest.TestCase):

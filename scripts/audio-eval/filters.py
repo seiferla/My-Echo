@@ -24,7 +24,8 @@ RATE = audio_prep.SAMPLE_RATE
 DEEP_FILTER = ROOT / "deep-filter" / "deep-filter"
 # afftdn_floor is exploratory: it was added after a probe showed that noise tracking (tn=1) removes almost
 # nothing. It gets the noise floor measured in the clip instead (see noise_floor_db).
-VARIANTS = ["none", "afftdn_mild", "afftdn", "dfn_mild", "dfn_full", "afftdn_floor"]
+# dfn_prod was added after the decision: the noise removal inside the production pipeline (audio_prep.py).
+VARIANTS = ["none", "afftdn_mild", "afftdn", "dfn_mild", "dfn_full", "afftdn_floor", "dfn_prod"]
 AFFTDN = {"afftdn_mild": "nr=6:tn=1", "afftdn": "nr=12:tn=1", "afftdn_floor": "nr=12:nf={floor:.1f}"}
 DFN = {"dfn_mild": ["--atten-lim-db", "12"], "dfn_full": []}
 
@@ -126,7 +127,7 @@ def noise_floor_db(audio: np.ndarray) -> float:
 
 
 def apply(variant: str, audio: np.ndarray, threads: int = 1) -> np.ndarray:
-    if variant == "none":
+    if variant in ("none", "dfn_prod"):  # dfn_prod filters inside pipeline()
         return audio
     padded = np.pad(audio, (0, _TAIL))
     if variant in AFFTDN:
@@ -150,13 +151,16 @@ def kept_mask(audio: np.ndarray) -> np.ndarray:
     return kept
 
 
-def pipeline(audio: np.ndarray):
-    """The production preparation (trim, cut, gain) for one already decoded file.
+def pipeline(audio: np.ndarray, denoise: bool = False):
+    """The production preparation (trim, cut, noise removal, gain) for one already decoded file.
+    Without `denoise` its noise removal is off.
 
     Returns (samples, PreparedSample), or (None, None) if no speech at all was found. The 3 s
     minimum is switched off here, so short sentences can be scored; callers check speech_seconds.
     """
-    with patch.object(audio_prep, "decode", lambda _: audio), \
+    with patch.dict(os.environ, {"VOICE_DENOISE": "on" if denoise else "off"}), \
+            patch.object(audio_prep, "_DEEP_FILTER", str(DEEP_FILTER)), \
+            patch.object(audio_prep, "decode", lambda _: audio), \
             patch.object(audio_prep, "MIN_SPEECH_SECONDS", 0.001):
         try:
             sample = audio_prep._prepare([b""])
