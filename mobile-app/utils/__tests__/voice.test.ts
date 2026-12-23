@@ -164,6 +164,28 @@ describe('uploadVoice', () => {
         await expect(uploadVoice(UPLOAD_OPTS)).rejects.toThrow(/^HTTP 500$/);
     });
 
+    it('throws exactly the detail message of the server', async () => {
+        const message = 'In der Aufnahme ist zu wenig Sprache.';
+        uploadAnswers(422, JSON.stringify({ detail: { code: 'too_little_speech', message } }));
+
+        const error = await uploadVoice(UPLOAD_OPTS).catch((e: Error) => e);
+
+        expect((error as Error).message).toBe(message);
+    });
+
+    it.each([
+        '{"detail":"voice sample too large"}',
+        '{"detail":{"message":42}}',
+        '{}',
+        'null',
+    ])('keeps the status and body when %s has no message text', async (body) => {
+        uploadAnswers(413, body);
+
+        const error = await uploadVoice(UPLOAD_OPTS).catch((e: Error) => e);
+
+        expect((error as Error).message).toBe(`HTTP 413 ${body}`);
+    });
+
     it('cuts the error message to 300 characters', async () => {
         uploadAnswers(500, 'x'.repeat(1000));
 

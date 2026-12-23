@@ -99,18 +99,25 @@ class TestDockerfile(unittest.TestCase):
         self.assertIn("tracing.py", self.copied)
         self.assertIn("main.py", self.copied)
 
-    def test_every_local_module_imported_by_main_is_copied(self):
-        tree = ast.parse((BACKEND / "main.py").read_text())
-        modules = set()
-        for node in tree.body:
-            if isinstance(node, ast.Import):
-                modules.update(a.name.split(".")[0] for a in node.names)
-            elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
-                modules.add(node.module.split(".")[0])
-        local = {m for m in modules if (BACKEND / f"{m}.py").exists()}
-        self.assertTrue(local)
-        missing = {f"{m}.py" for m in local} - self.copied
-        self.assertEqual(missing, set(), "modules missing in the Dockerfile COPY line")
+    def test_every_local_module_needed_by_main_is_copied(self):
+        needed, todo = set(), ["main.py"]
+        while todo:
+            name = todo.pop()
+            if name in needed:
+                continue
+            needed.add(name)
+            for node in ast.walk(ast.parse((BACKEND / name).read_text())):
+                modules = []
+                if isinstance(node, ast.Import):
+                    modules = [a.name for a in node.names]
+                elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+                    modules = [node.module]
+                elif isinstance(node, ast.Constant) and str(node.value).endswith(".py"):
+                    modules = [node.value.removesuffix(".py")]  # a script started by file name
+                files = [f"{m.split('.')[0]}.py" for m in modules]
+                todo.extend(f for f in files if (BACKEND / f).is_file())
+        self.assertIn("audio_decode.py", needed)
+        self.assertEqual(needed - self.copied, set(), "modules missing in the Dockerfile COPY line")
 
     def test_tests_are_not_copied_into_the_image(self):
         self.assertFalse([f for f in self.copied if f.startswith("test")])
