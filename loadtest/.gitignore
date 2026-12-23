@@ -3,3 +3,7 @@
 __pycache__/
 # Quick runs (--quick) only test the setup. Only real runs are committed.
 results/quick-*/
+# Cloud test project (setup E2): keys and database URL. Only the example file is committed.
+.env.e2
+# Shared cloned voice of setup E3 (voice id): created by prepare.py voice-create, never committed.
+.e3-voice.json

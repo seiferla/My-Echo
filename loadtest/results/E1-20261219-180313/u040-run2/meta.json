@@ -1,0 +1,19 @@
+{
+  "tag": "E1",
+  "users": 40,
+  "run": 2,
+  "ramp_seconds": 60,
+  "measure_seconds": 300,
+  "seed": 42,
+  "mock_first_audio_ms": 1500,
+  "mock_chunk_ms": 20,
+  "rate_limit_tts": "100000/minute",
+  "locust_exit_code": 0,
+  "started": "2026-12-19T18:15:38",
+  "git_commit": "1e1cf1fa923be1f8a9cf8bb5ea45e2967fb69410",
+  "git_dirty": true,
+  "python": "3.15.3",
+  "platform": "macOS-26.7.4-arm64-arm-64bit-Mach-O",
+  "cpu_count": 11,
+  "setup": "backend (1 uvicorn worker) + local Supabase Postgres container + load generator on the SAME machine"
+}
