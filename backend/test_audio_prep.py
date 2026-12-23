@@ -37,10 +37,10 @@ def rms_dbfs(audio: np.ndarray) -> float:
     return float(10 * np.log10(np.mean(np.square(audio, dtype=np.float64))))
 
 
-def speech(seconds: float, dbfs: float = -26, rate: int = RATE) -> np.ndarray:
-    """Speech-like: harmonics of 150 Hz with four "syllables" per second."""
+def speech(seconds: float, dbfs: float = -26, rate: int = RATE, pitch: int = 150) -> np.ndarray:
+    """Speech-like: harmonics of `pitch` Hz with four "syllables" per second."""
     t = np.arange(int(seconds * rate)) / rate
-    voice = sum(np.sin(2 * np.pi * 150 * k * t) / k for k in range(1, 9))
+    voice = sum(np.sin(2 * np.pi * pitch * k * t) / k for k in range(1, 9))
     voice *= 0.3 + 0.7 * np.abs(np.sin(np.pi * 4 * t))
     return voice * db(dbfs) / np.sqrt(np.mean(voice ** 2))
 
@@ -112,7 +112,7 @@ def video_only() -> bytes:
 
 
 def prepare(audio: np.ndarray) -> tuple[audio_prep.PreparedSample, np.ndarray]:
-    sample = audio_prep.prepare_sync(write_wav(audio))
+    sample = audio_prep.prepare_sync([write_wav(audio)])
     return sample, read_wav(sample.wav)[3]
 
 
@@ -120,7 +120,7 @@ def prepare(audio: np.ndarray) -> tuple[audio_prep.PreparedSample, np.ndarray]:
 
 class TestFormats(unittest.TestCase):
     def assert_prepared_wav(self, data: bytes, seconds: float = 5.0):
-        sample = audio_prep.prepare_sync(data)
+        sample = audio_prep.prepare_sync([data])
 
         channels, width, rate, audio = read_wav(sample.wav)
         self.assertEqual((channels, width, rate), (1, 2, RATE))
@@ -146,7 +146,7 @@ class TestFormats(unittest.TestCase):
         middle = len(data) // 2
         data[middle:middle + 2000] = np.random.default_rng(3).bytes(2000)
 
-        sample = audio_prep.prepare_sync(bytes(data))
+        sample = audio_prep.prepare_sync([bytes(data)])
 
         self.assertGreater(sample.source_seconds, 6)
 
@@ -237,7 +237,7 @@ class TestDetection(unittest.TestCase):
 
     def test_hiss_is_not_speech(self):
         with self.assertRaises(audio_prep.SampleError) as caught:
-            audio_prep.prepare_sync(write_wav(with_noise(silence(10), -40)))
+            audio_prep.prepare_sync([write_wav(with_noise(silence(10), -40))])
 
         self.assertEqual(caught.exception.code, "too_little_speech")
 
@@ -274,7 +274,7 @@ class TestLevel(unittest.TestCase):
     def test_the_gain_is_constant(self):
         data = write_wav(with_noise(speech(5)))
 
-        audio = read_wav(audio_prep.prepare_sync(data).wav)[3]
+        audio = read_wav(audio_prep.prepare_sync([data]).wav)[3]
         highpassed = audio_prep.decode(data)
 
         self.assertEqual(len(audio), len(highpassed))
@@ -299,7 +299,7 @@ class TestSnr(unittest.TestCase):
 class TestRejectedSamples(unittest.TestCase):
     def assert_rejected(self, data: bytes, code: str):
         with self.assertRaises(audio_prep.SampleError) as caught:
-            audio_prep.prepare_sync(data)
+            audio_prep.prepare_sync([data])
         self.assertEqual(caught.exception.code, code)
         self.assertTrue(caught.exception.message)
 
@@ -358,7 +358,7 @@ class TestWhitelist(unittest.TestCase):
         with self.assertRaises(av.error.FFmpegError):
             av.open(path, options={**unsafe, **audio_decode.OPTIONS})
         with self.assertRaises(audio_prep.SampleError) as caught:
-            audio_prep.prepare_sync(text.encode())
+            audio_prep.prepare_sync([text.encode()])
         self.assertEqual(caught.exception.code, "unreadable_audio")
 
     def test_m3u8(self):
@@ -440,7 +440,7 @@ class TestDecoderProcess(unittest.TestCase):
             script.write(code)
             script.flush()
             with patch.object(audio_prep, "_DECODER", script.name):
-                audio_prep.prepare_sync(write_wav(speech(5)))
+                audio_prep.prepare_sync([write_wav(speech(5))])
 
     def test_a_crash_of_the_decoder_means_unreadable(self):
         with self.assertLogs("myecho.audio", "WARNING") as logs, self.assertRaises(audio_prep.SampleError) as caught:
@@ -461,18 +461,119 @@ class TestDecoderProcess(unittest.TestCase):
     def test_a_timeout_is_not_a_sample_error(self):
         with patch.object(audio_prep, "DECODE_TIMEOUT", 0.0001):
             with self.assertRaises(subprocess.TimeoutExpired):
-                audio_prep.prepare_sync(write_wav(speech(5)))
+                audio_prep.prepare_sync([write_wav(speech(5))])
 
     def test_no_temp_files_are_left(self):
         good = write_wav(speech(5))
         with tempfile.TemporaryDirectory() as folder, patch.object(tempfile, "tempdir", folder):
-            audio_prep.prepare_sync(good)
+            audio_prep.prepare_sync([good])
             with self.assertRaises(audio_prep.SampleError):
-                audio_prep.prepare_sync(b"garbage")
+                audio_prep.prepare_sync([b"garbage"])
             with patch.object(audio_prep, "DECODE_TIMEOUT", 0.0001), self.assertRaises(subprocess.TimeoutExpired):
-                audio_prep.prepare_sync(good)
+                audio_prep.prepare_sync([good])
 
             self.assertEqual(os.listdir(folder), [])
+
+
+def pitch_of(audio: np.ndarray) -> float:
+    """The strongest frequency in Hz."""
+    return np.argmax(np.abs(np.fft.rfft(audio))) * RATE / len(audio)
+
+
+class TestSeveralFiles(unittest.TestCase):
+    def test_files_of_different_level_and_format_are_joined_at_the_same_level(self):
+        files = [
+            encode(with_noise(speech(12, dbfs=-40)), "m4a"),
+            encode(with_noise(speech(12, dbfs=-15)), "mp3"),
+            write_wav(with_noise(speech(12, dbfs=-28))),
+        ]
+
+        sample = audio_prep.prepare_sync(files)
+        audio = read_wav(sample.wav)[3]
+
+        self.assertEqual(sample.seconds, audio_prep.MAX_SECONDS)
+        self.assertEqual(sample.files, 3)
+        for part in np.split(audio, 3):
+            self.assertAlmostEqual(rms_dbfs(part), -20, delta=1)
+        self.assertLessEqual(20 * np.log10(np.max(np.abs(audio))), -1.49)
+
+    def test_a_short_file_is_complete_and_the_others_share_the_rest_in_order(self):
+        files = [write_wav(with_noise(speech(s, pitch=p))) for s, p in ((40, 250), (5, 150), (40, 350))]
+
+        sample = audio_prep.prepare_sync(files)
+        audio = read_wav(sample.wav)[3]
+
+        self.assertEqual(sample.seconds, audio_prep.MAX_SECONDS)
+        self.assertAlmostEqual(sample.source_seconds, 85)
+        for start, end, pitch in ((0, 10, 250), (10, 15, 150), (15, 25, 350)):
+            self.assertAlmostEqual(pitch_of(audio[start * RATE:end * RATE]), pitch, delta=5)
+
+    def test_each_long_file_is_cut_at_a_pause_near_the_end_of_its_share(self):
+        data = write_wav(recording(speech(9), silence(0.3), speech(10)))
+
+        sample = audio_prep.prepare_sync([data, data])
+
+        # Each share is 12.5 s; the pause at 9 s is in its last 40 %.
+        self.assertAlmostEqual(sample.seconds, 2 * 9.15, delta=0.05)
+
+    def test_shares(self):
+        self.assertEqual(audio_prep._shares([2, 8, 100], 25), [2, 8, 15])
+        self.assertEqual(audio_prep._shares([3, 4], 25), [3, 4])
+        self.assertEqual(audio_prep._shares([100, 100, 100], 25), [8, 8, 8])
+        self.assertEqual(audio_prep._shares([], 25), [])
+
+    def test_no_clicks_at_the_joints(self):
+        data = write_wav(with_noise(speech(4)))  # starts and ends inside speech
+
+        audio = read_wav(audio_prep.prepare_sync([data, data]).wav)[3]
+
+        self.assertEqual((audio[4 * RATE - 1], audio[4 * RATE]), (0.0, 0.0))
+
+    def test_one_file_is_only_decoded_and_levelled(self):
+        """No joint fade and no other change to the audio of a single file."""
+        data = write_wav(with_noise(speech(5)))
+
+        sample = audio_prep.prepare_sync([data])
+
+        expected = audio_prep.decode(data).astype(np.float64) * 10 ** (sample.gain_db / 20)
+        np.testing.assert_array_equal(read_wav(sample.wav)[3], np.round(expected * 32767) / 32767)
+
+    def test_the_minimum_speech_counts_for_all_files_together(self):
+        data = write_wav(recording(silence(0.5), speech(1), silence(0.5)))
+
+        self.assertGreaterEqual(audio_prep.prepare_sync([data] * 5).speech_seconds, 3)
+        with self.assertRaises(audio_prep.SampleError) as caught:
+            audio_prep.prepare_sync([data] * 2)
+        self.assertEqual(caught.exception.code, "too_little_speech")
+
+    def test_a_file_without_speech_is_skipped(self):
+        good, silent = write_wav(recording(speech(5))), write_wav(silence(5))
+
+        sample = audio_prep.prepare_sync([silent, good, silent])
+
+        self.assertEqual(sample.wav, audio_prep.prepare_sync([good]).wav)
+        self.assertEqual((sample.files, sample.source_seconds), (3, 15))
+
+    def test_only_files_without_speech(self):
+        with self.assertRaises(audio_prep.SampleError) as caught:
+            audio_prep.prepare_sync([write_wav(silence(5))] * 2)
+
+        self.assertEqual(caught.exception.code, "too_little_speech")
+
+    def test_the_message_says_which_file_cannot_be_read(self):
+        good = write_wav(speech(5))
+        for files, start in (([good, b"garbage"], "Datei 2 konnte"), ([b"garbage"], "Die Datei konnte")):
+            with self.subTest(start=start), self.assertRaises(audio_prep.SampleError) as caught:
+                audio_prep.prepare_sync(files)
+            self.assertTrue(caught.exception.message.startswith(start), caught.exception.message)
+
+    def test_the_snr_is_that_of_the_noisiest_file(self):
+        clean = np.concatenate([silence(1.5), speech(4), silence(1.5)])
+        quiet, noisy = write_wav(with_noise(clean, -56)), write_wav(with_noise(clean, -38))
+
+        sample = audio_prep.prepare_sync([quiet, noisy, write_wav(clean)])
+
+        self.assertAlmostEqual(sample.snr_db, 12, delta=3)
 
 
 class TestSpan(unittest.TestCase):
@@ -485,24 +586,27 @@ class TestSpan(unittest.TestCase):
         self.addCleanup(patcher.stop)
 
     def test_the_span_has_only_numbers(self):
-        audio_prep.prepare_sync(write_wav(recording(silence(1), speech(4), silence(1))))
+        audio_prep.prepare_sync([write_wav(recording(silence(1), speech(4), silence(1)))])
 
         (span,) = self.exporter.get_finished_spans()
         self.assertEqual(span.name, "voice.prepare")
         self.assertEqual(
             set(span.attributes),
-            {"audio.source_seconds", "audio.seconds", "audio.speech_seconds", "audio.snr_db", "audio.gain_db"},
+            {
+                "audio.files", "audio.source_seconds", "audio.seconds", "audio.speech_seconds",
+                "audio.snr_db", "audio.gain_db",
+            },
         )
-        self.assertTrue(all(type(v) is float for v in span.attributes.values()), dict(span.attributes))
+        self.assertTrue(all(type(v) in (int, float) for v in span.attributes.values()), dict(span.attributes))
 
     def test_a_missing_snr_is_left_out(self):
-        audio_prep.prepare_sync(write_wav(np.concatenate([silence(1), speech(4), silence(1)])))
+        audio_prep.prepare_sync([write_wav(np.concatenate([silence(1), speech(4), silence(1)]))])
 
         self.assertNotIn("audio.snr_db", self.exporter.get_finished_spans()[0].attributes)
 
     def test_an_error_is_not_recorded_in_the_span(self):
         with self.assertRaises(audio_prep.SampleError):
-            audio_prep.prepare_sync(b"garbage")
+            audio_prep.prepare_sync([b"garbage"])
 
         (span,) = self.exporter.get_finished_spans()
         self.assertEqual((span.events, dict(span.attributes), span.status.description), ((), {}, None))
@@ -512,20 +616,20 @@ class TestAsync(unittest.TestCase):
     def test_prepare_handles_one_sample_at_a_time(self):
         running, most = 0, 0
 
-        def slow(data):
+        def slow(files):
             nonlocal running, most
             running += 1
             most = max(most, running)
             time.sleep(0.05)
             running -= 1
-            return data
+            return files
 
         async def two():
-            return await asyncio.gather(audio_prep.prepare(b"a"), audio_prep.prepare(b"b"))
+            return await asyncio.gather(audio_prep.prepare([b"a"]), audio_prep.prepare([b"b"]))
 
         with patch.object(audio_prep, "prepare_sync", slow), \
                 patch.object(audio_prep, "_semaphore", asyncio.Semaphore(1)):
-            self.assertEqual(asyncio.run(two()), [b"a", b"b"])
+            self.assertEqual(asyncio.run(two()), [[b"a"], [b"b"]])
 
         self.assertEqual(most, 1)
 

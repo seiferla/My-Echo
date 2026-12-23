@@ -122,6 +122,9 @@ TTS_PROVIDER = _resolve_provider(os.getenv("TTS_PROVIDER", "mistral"))
 
 # Maximum size of an uploaded voice sample (10 MB).
 VOICE_MAX_BYTES = 10 * 1024 * 1024
+# Several files are joined to one voice: at most this many, and this large together (25 MB).
+VOICE_MAX_FILES = 5
+VOICE_MAX_TOTAL_BYTES = 25 * 1024 * 1024
 
 
 @app.get("/warmup", dependencies=[Depends(current_user)])
@@ -361,7 +364,7 @@ async def get_voice(user_id: CurrentUser):
     "/voice",
     response_model=VoiceModel,
     responses={
-        400: {"description": "Consent, voice name or voice sample is missing"},
+        400: {"description": "Consent, voice name or voice sample is missing, or too many files"},
         413: {"description": "Voice sample is too large"},
         422: {"description": "Voice sample is unreadable or has too little speech"},
         502: {"description": "Mistral voice creation failed"},
@@ -370,32 +373,52 @@ async def get_voice(user_id: CurrentUser):
 )
 async def upload_voice(
     user_id: CurrentUser,
-    file: Annotated[UploadFile, File(...)],
+    file: Annotated[list[UploadFile], File(...)],
     name: Annotated[str, Form(...)],
     consent: Annotated[bool, Form(...)],
 ):
-    """Clones the user's voice from an uploaded audio sample and stores the voice id."""
+    """Clones the user's voice from one or more audio files and stores the voice id."""
     if not consent:
         raise HTTPException(400, "consent is required before uploading a voice")
     name = name.strip()
     if not name:
         raise HTTPException(400, "voice name is required")
-    data = await file.read()
-    if not data:
-        raise HTTPException(400, "empty voice sample")
-    if len(data) > VOICE_MAX_BYTES:
-        raise HTTPException(413, f"voice sample too large (max {VOICE_MAX_BYTES} bytes)")
+    # Check count and sizes first, before the files are read into memory.
+    if len(file) > VOICE_MAX_FILES:
+        raise HTTPException(400, {
+            "code": "too_many_files",
+            "message": f"Bitte wähle höchstens {VOICE_MAX_FILES} Dateien aus.",
+        })
+    for number, f in enumerate(file, 1):
+        subject = f"Datei {number}" if len(file) > 1 else "Die Datei"
+        if not f.size:
+            raise HTTPException(400, {
+                "code": "empty_file",
+                "message": f"{subject} ist leer. Bitte wähle eine andere Audiodatei.",
+            })
+        if f.size > VOICE_MAX_BYTES:
+            raise HTTPException(413, {
+                "code": "file_too_large",
+                "message": f"{subject} ist zu groß (höchstens 10 MB). Bitte wähle eine kürzere Aufnahme.",
+            })
+    total_bytes = sum(f.size for f in file)
+    if total_bytes > VOICE_MAX_TOTAL_BYTES:
+        raise HTTPException(413, {
+            "code": "files_too_large",
+            "message": "Die Dateien sind zusammen zu groß (höchstens 25 MB). Bitte wähle weniger oder kürzere Aufnahmen.",
+        })
+    data = [await f.read() for f in file]
 
     # Convert, trim and level the sample first: nothing touches the stored voice if this fails.
     try:
         prepared = await audio_prep.prepare(data)
     except audio_prep.SampleError as e:
-        logger.warning("voice sample rejected: user=%s, bytes=%d, code=%s", user_id[:8], len(data), e.code)
+        logger.warning("voice sample rejected: user=%s, bytes=%d, code=%s", user_id[:8], total_bytes, e.code)
         raise HTTPException(422, {"code": e.code, "message": e.message}) from None
     except Exception as e:
         logger.error(
             "voice sample preparation failed: user=%s, bytes=%d, error=%s",
-            user_id[:8], len(data), type(e).__name__,
+            user_id[:8], total_bytes, type(e).__name__,
         )
         raise HTTPException(503, {
             "code": "prepare_failed",
@@ -411,12 +434,13 @@ async def upload_voice(
         # A fixed filename: the user's filename can contain personal data.
         voice_id = await mistral_tts.create_voice(sample_b64, "sample.wav", name)
     except Exception as e:
-        logger.warning("voice upload failed: user=%s, bytes=%d, error=%s", user_id[:8], len(data), e)
+        logger.warning("voice upload failed: user=%s, bytes=%d, error=%s", user_id[:8], total_bytes, e)
         raise HTTPException(502, f"Mistral voice creation failed: {e}") from None
 
     logger.info(
-        "voice created: user=%s, bytes=%d, file=%s, source_s=%.1f, sample_s=%.1f, speech_s=%.1f, snr=%s",
-        user_id[:8], len(data), file.content_type, prepared.source_seconds, prepared.seconds,
+        "voice created: user=%s, bytes=%d, files=%d, type=%s, source_s=%.1f, sample_s=%.1f, speech_s=%.1f, snr=%s",
+        user_id[:8], total_bytes, prepared.files, ",".join(str(f.content_type) for f in file),
+        prepared.source_seconds, prepared.seconds,
         prepared.speech_seconds, None if prepared.snr_db is None else round(prepared.snr_db, 1),
     )
 

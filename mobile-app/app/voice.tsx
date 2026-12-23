@@ -9,22 +9,17 @@ import {
     Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ChevronLeft, Mic, Upload, Trash2, Check, FileAudio } from 'lucide-react-native';
+import { ChevronLeft, Mic, Upload, Trash2, Check, FileAudio, X } from 'lucide-react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
 import { fetchVoice, uploadVoice, deleteVoice, Voice } from '../utils/voice';
-
-interface PickedFile {
-    uri: string;
-    name: string;
-    mimeType: string;
-}
+import { addFiles, PickedFile } from '../utils/voiceFiles';
 
 export default function VoiceScreen() {
     const router = useRouter();
     const [voice, setVoice] = useState<Voice | null>(null);
     const [loading, setLoading] = useState(true);
-    const [file, setFile] = useState<PickedFile | null>(null);
+    const [files, setFiles] = useState<PickedFile[]>([]);
     const [consent, setConsent] = useState(false);
     const [uploading, setUploading] = useState(false);
 
@@ -48,29 +43,37 @@ export default function VoiceScreen() {
         }, [load])
     );
 
-    const pickFile = async () => {
+    // The consent is for exactly these recordings: every change asks for it again.
+    const changeFiles = (next: PickedFile[]) => {
+        setFiles(next);
+        setConsent(false);
+    };
+
+    const pickFiles = async () => {
         const result = await DocumentPicker.getDocumentAsync({
             type: 'audio/*',
             copyToCacheDirectory: true,
-            multiple: false,
+            multiple: true,
         });
-        if (result.canceled || !result.assets.length) return;
-        const asset = result.assets[0];
-        setFile({ uri: asset.uri, name: asset.name, mimeType: asset.mimeType ?? 'audio/mpeg' });
+        if (result.canceled) return;
+        const picked = result.assets.map(({ uri, name, mimeType, size }) => (
+            { uri, name, mimeType: mimeType ?? 'audio/mpeg', size }
+        ));
+        const next = addFiles(files, picked);
+        if (next.hint) Alert.alert('Nicht alle Dateien hinzugefügt', next.hint);
+        if (next.files.length > files.length) changeFiles(next.files);
     };
 
     const handleUpload = async () => {
-        if (!file) return;
+        if (!files.length) return;
         setUploading(true);
         try {
             setVoice(await uploadVoice({
-                uri: file.uri,
-                mimeType: file.mimeType,
+                files,
                 name: voice?.name || 'Meine Stimme',
                 consent,
             }));
-            setFile(null);
-            setConsent(false);
+            changeFiles([]);
         } catch (e) {
             const reason = e instanceof Error ? e.message : String(e);
             console.warn('Voice upload failed:', reason);
@@ -101,6 +104,8 @@ export default function VoiceScreen() {
             ]
         );
     };
+
+    const pickLabel = files.length ? 'Weitere Datei hinzufügen' : 'Audiodateien auswählen';
 
     return (
         <SafeAreaView style={styles.container}>
@@ -133,26 +138,48 @@ export default function VoiceScreen() {
                             <View style={styles.card}>
                                 <Text style={styles.cardTitle}>Noch keine eigene Stimme</Text>
                                 <Text style={styles.cardSubtitle}>
-                                    Lade eine Audiodatei mit deiner Stimme hoch, um sie für die
+                                    Lade Audiodateien mit deiner Stimme hoch, um sie für die
                                     Sprachausgabe zu verwenden. Andernfalls wird die Standardstimme genutzt.
                                     Ideal sind 10 bis 25 Sekunden Sprache in einem ruhigen Raum.
                                 </Text>
                             </View>
                         )}
 
+                        <Text style={styles.hint}>
+                            Mehrere kurze Aufnahmen sind okay. Zusammen verwenden wir höchstens 25 Sekunden.
+                        </Text>
+
+                        {files.map((file, index) => {
+                            // Numbered like in the server's error message ("Datei 2 ...").
+                            const label = files.length > 1 ? `${index + 1}. ${file.name}` : file.name;
+                            return (
+                                <View key={file.uri} style={styles.fileRow}>
+                                    <Text style={styles.fileName} numberOfLines={2}>{label}</Text>
+                                    <TouchableOpacity
+                                        style={styles.removeButton}
+                                        onPress={() => changeFiles(files.filter((other) => other !== file))}
+                                        disabled={uploading}
+                                        accessibilityRole="button"
+                                        accessibilityLabel={`${label} entfernen`}
+                                    >
+                                        <X size={22} color="#64748b" />
+                                    </TouchableOpacity>
+                                </View>
+                            );
+                        })}
+
                         <TouchableOpacity
                             style={styles.pickButton}
-                            onPress={pickFile}
+                            onPress={pickFiles}
+                            disabled={uploading}
                             accessibilityRole="button"
-                            accessibilityLabel="Audiodatei auswählen"
+                            accessibilityLabel={pickLabel}
                         >
                             <FileAudio size={22} color="#0ea5e9" />
-                            <Text style={styles.pickButtonText}>
-                                {file ? file.name : 'Audiodatei auswählen'}
-                            </Text>
+                            <Text style={styles.pickButtonText}>{pickLabel}</Text>
                         </TouchableOpacity>
 
-                        {file && (
+                        {files.length > 0 && (
                             <>
                                 <TouchableOpacity
                                     style={styles.consentRow}
@@ -165,8 +192,10 @@ export default function VoiceScreen() {
                                         {consent && <Check size={16} color="#ffffff" />}
                                     </View>
                                     <Text style={styles.consentText}>
-                                        Ich willige ein, dass diese Aufnahme zur Erstellung einer
-                                        geklonten Stimme an Mistral übertragen wird.
+                                        Ich willige ein, dass{' '}
+                                        {files.length === 1 ? 'diese Aufnahme' : 'diese Aufnahmen'} zur
+                                        Erstellung einer geklonten Stimme an Mistral übertragen{' '}
+                                        {files.length === 1 ? 'wird' : 'werden'}.
                                     </Text>
                                 </TouchableOpacity>
 
@@ -238,6 +267,23 @@ const styles = StyleSheet.create({
     cardHeaderText: { flex: 1 },
     cardTitle: { fontSize: 16, fontWeight: '600', color: '#1e293b' },
     cardSubtitle: { fontSize: 14, color: '#64748b', lineHeight: 20 },
+
+    hint: { fontSize: 14, color: '#64748b', lineHeight: 20, marginBottom: 12 },
+    fileRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        paddingLeft: 16,
+        paddingVertical: 4,
+        paddingRight: 4,
+        borderRadius: 14,
+        borderWidth: 1,
+        borderColor: '#eef2f7',
+        backgroundColor: '#ffffff',
+        marginBottom: 8,
+    },
+    fileName: { flex: 1, fontSize: 15, color: '#1e293b' },
+    removeButton: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
 
     pickButton: {
         flexDirection: 'row',
