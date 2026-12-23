@@ -109,6 +109,8 @@ def decision(rows: list[dict]) -> str:
     out, lines, details, gated = [], [], [], []
     for variant in rules.FILTERS:
         main, second = rules.decide(rows, variant), rules.decide(rows, variant, "filter")
+        if variant == "dfn_prod":  # it filters inside the pipeline: there is no "filter only" stage
+            second = {1: (None, []), 2: (None, [])}
         lines.append([variant, *(word(main[r][0]) for r in (1, 2, 3)),
                       *(word(second[r][0]) for r in (1, 2)),
                       "yes" if all(main[r][0] for r in (1, 2, 3)) else "no"])
@@ -134,6 +136,16 @@ def decision(rows: list[dict]) -> str:
                    + "\n".join(f"- rule {r}: {t} {'ok' if ok else 'FAIL'}"
                                for r in (1, 2, 3) for t, ok in result[r][1]))
     return "\n\n".join(out)
+
+
+def production_note(manifest: list[dict]) -> str:
+    results = [cached(e["item"], e["condition"])["dfn_prod"] for e in manifest]
+    denoised = sum(r["denoised"] for r in results)
+    guard = sum(r["guard"] for r in results)
+    return (f"`dfn_prod` was added after the decision: the noise removal as built into `audio_prep.py` (after "
+            f"trimming, at most 12 dB). It was used in {denoised} of {len(results)} clip conditions; the speech "
+            f"level guard discarded the result in {guard}, other failures or no speech: "
+            f"{len(results) - denoised - guard}. Its \"filter only\" numbers below equal `none`.")
 
 
 def tail_table(rows: list[dict]) -> str:
@@ -276,7 +288,7 @@ def listen(clips: list, manifest: list[dict]) -> None:
             for variant in filters.VARIANTS:
                 name = f"{clip.item}__{entry['condition']}__{variant}"
                 audio = np.load(WORK / "audio" / f"{name}.npy")
-                piped, _ = filters.pipeline(audio)
+                piped, _ = filters.pipeline(audio, denoise=variant == "dfn_prod")
                 audio = audio if piped is None else piped
                 with wave.open(str(LISTEN / f"{name}.wav"), "wb") as wav:
                     wav.setnchannels(1)
@@ -323,7 +335,7 @@ def write(clips: list, manifest: list[dict], full: bool = True) -> None:
         + ("" if full else " **Smoke run, not the full data.**"),
         MARKERS[0] + findings + MARKERS[1],
         "## Scale of the speaker similarity (healthy, clean)", scale_table(clips),
-        "## Decision rule", decision(rows),
+        "## Decision rule", production_note(manifest), decision(rows),
         "## Clean audio: how much single voices change", tail_table(rows),
         "## Paired differences against `none` (pipeline)", "Mean over speakers with bootstrap 95 % interval.",
         difference_table(rows),

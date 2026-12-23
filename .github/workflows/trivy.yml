@@ -65,6 +65,15 @@ jobs:
       - name: Build backend image
         run: docker build -t myecho-backend:scan backend
 
+      - name: Check the noise filter in the image
+        # The app falls back to unfiltered audio silently, so a broken filter must fail here.
+        run: |
+          docker run --rm myecho-backend:scan python -c '
+          import numpy, audio_prep
+          audio = numpy.random.default_rng(0).normal(0, 0.1, audio_prep.SAMPLE_RATE)
+          assert audio_prep._denoise([audio]) is not None, "noise filter failed"
+          '
+
       - name: Scan backend image
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
         with:

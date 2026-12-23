@@ -438,10 +438,12 @@ async def upload_voice(
         raise HTTPException(502, f"Mistral voice creation failed: {e}") from None
 
     logger.info(
-        "voice created: user=%s, bytes=%d, files=%d, type=%s, source_s=%.1f, sample_s=%.1f, speech_s=%.1f, snr=%s",
+        "voice created: user=%s, bytes=%d, files=%d, type=%s, source_s=%.1f, sample_s=%.1f, speech_s=%.1f, snr=%s, "
+        "denoised=%d",
         user_id[:8], total_bytes, prepared.files, ",".join(str(f.content_type) for f in file),
         prepared.source_seconds, prepared.seconds,
         prepared.speech_seconds, None if prepared.snr_db is None else round(prepared.snr_db, 1),
+        prepared.denoised,
     )
 
     await set_user_voice(user_id, voice_id, name, int(time.time() * 1000))

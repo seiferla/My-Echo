@@ -62,7 +62,12 @@ All start from the production decoder (70 Hz high-pass, mono 24 kHz). Filters ge
 | `afftdn` | FFmpeg `afftdn`, 12 dB, noise tracking on |
 | `dfn_mild` | DeepFilterNet3, `--atten-lim-db 12` |
 | `dfn_full` | DeepFilterNet3, no limit |
+| `dfn_prod` | added after the decision: production noise removal inside the pipeline |
 | `afftdn_floor` | exploratory, added later: `afftdn`, 12 dB, noise floor measured in the clip |
+
+`dfn_prod` was added after the decision: no extra filter, but the noise removal that is now built into
+`backend/audio_prep.py` (DeepFilterNet3, 12 dB, after trimming, discarded if speech gets 6 dB quieter).
+It only differs from `none` after the pipeline. The decision rule is unchanged.
 
 `afftdn_floor` was added after a probe showed that noise tracking removes almost nothing (about 0 to 1 dB).
 It was added before any quality number was seen.

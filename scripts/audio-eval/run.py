@@ -11,6 +11,7 @@ os.environ["OMP_NUM_THREADS"] = "1"  # one thread per worker process
 
 import argparse  # noqa: E402
 import json  # noqa: E402
+import logging  # noqa: E402
 import time  # noqa: E402
 from concurrent.futures import ProcessPoolExecutor, as_completed  # noqa: E402
 
@@ -81,13 +82,23 @@ def measure(clip: data.Clip, row: dict, variant: str, audio: np.ndarray, ref: di
     import metrics
 
     m = models()
-    piped, sample = filters.pipeline(audio)
+    warnings = []
+    handler = logging.Handler()
+    handler.emit = lambda record: warnings.append(record.getMessage())
+    logging.getLogger("myecho.audio").addHandler(handler)
+    try:
+        piped, sample = filters.pipeline(audio, denoise=variant == "dfn_prod")
+    finally:
+        logging.getLogger("myecho.audio").removeHandler(handler)
     frames = filters.speech_frames(audio)
     recall, false_alarm = metrics.recall_false_alarm(ref["speech"], frames)
     result = {"recall": recall, "false_alarm": false_alarm,
               "speech_s": sample.speech_seconds if sample else 0.0,
               "snr_db": sample.snr_db if sample else None,
               "delay": filters.delay(ref["base"], audio), "stages": {}}
+    if variant == "dfn_prod":
+        result["denoised"] = bool(sample and sample.denoised)
+        result["guard"] = any("too quiet" in message for message in warnings)
     for stage, signal in (("filter", audio), ("pipeline", piped)):
         if signal is None:
             continue  # the pipeline found no speech: nothing to score
