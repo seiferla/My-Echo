@@ -100,7 +100,7 @@ refreshes the token itself.
 | CI | Tests, Android builds | GitHub Actions, Postgres 17 for backend tests | GitHub | done | |
 | Hosting | VM, HTTPS, infrastructure as code | Hetzner VM, Docker Compose, Caddy, Terraform | Hetzner | planned (G4) | ADR 0002 |
 | Passkeys | Sign-in without typing | `react-native-passkeys`, Supabase passkeys | app, Supabase | planned, 2-day spike (G1) | ADR 0002 |
-| Own voice | Voice clone per user (upload + store `voice_id`) | Mistral `/v1/audio/voices`, `user_voices` table | Mistral cloud + Supabase | done (G3) | |
+| Own voice | Voice clone per user (prepare sample, upload, store `voice_id`) | PyAV + numpy in the backend, Mistral `/v1/audio/voices`, `user_voices` table | Mistral cloud + Supabase | done (G3) | |
 | Usage metering | Cost per user | table with one row per TTS request | Postgres | done (G7) | `tts_usage`, `GET /usage`, monthly quota |
 | Mock TTS | Stands in for Mistral in load tests (silent MP3, set delay) | `TTS_PROVIDER=mock` in the backend | backend | done (G5) | |
 | Load test | Scaling evidence | Locust | separate VM | planned (G5, G6) | |
