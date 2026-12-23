@@ -3,3 +3,5 @@ source = .
 omit =
     test_*.py
     testutils.py
+    # PyAV is compiled with Cython line tracing; these paths are not our code.
+    generated/*
