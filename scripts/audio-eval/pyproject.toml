@@ -1,0 +1,22 @@
+[project]
+name = "myecho-audio-eval"
+version = "0.1.0"
+description = "Benchmark: should myEcho remove noise from a voice sample before cloning?"
+requires-python = "==3.12.*"
+dependencies = [
+    "av~=19.1.0",
+    "numpy>=2.3",
+    "opentelemetry-api>=1.46.1",  # imported by backend/audio_prep.py
+    "torch>=2.9",
+    "torchaudio>=2.9",
+    "speechbrain>=1.1",
+    "faster-whisper>=1.2",
+    "onnxruntime>=1.23",
+    "pyarrow>=21",
+]
+
+[dependency-groups]
+dev = ["pytest"]
+
+[tool.uv]
+package = false
