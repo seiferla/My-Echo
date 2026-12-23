@@ -17,7 +17,7 @@ deletes the user in Supabase Auth; all rows follow through `ON DELETE CASCADE` (
 | Message text sent for speech | In transit: app → backend → Mistral Voxtral | Speech synthesis | Backend does not store it. Mistral retention unknown | Mistral (location and DPA unknown) |
 | Backend logs | Backend host (Docker logs) | Operation, errors | Host default. No message text: app logs only lengths, the access log drops the query string (tested) | Host |
 | Metrics | Prometheus | Monitoring | 90 days. Route templates and status codes, no user IDs, no text | Own Prometheus |
-| Voice sample (uploaded audio) and voice model (G3) | Mistral (voice clone, `POST /v1/audio/voices`) and Supabase Postgres (`user_voices`, only the `voice_id`, no audio) | Own voice per user | The backend prepares the sample first (a temp file that is deleted right away; the audio is not stored or logged) and sends only the trimmed WAV to Mistral. Deleted by "Stimme löschen" in the app, or by account deletion ("Konto löschen" → `DELETE /account`, which deletes the Mistral voice and the Supabase user). Mistral keeps the sample per `retention_notice` (1 day) | Mistral, Supabase |
+| Voice sample (1 to 5 uploaded audio files) and voice model (G3) | Mistral (voice clone, `POST /v1/audio/voices`) and Supabase Postgres (`user_voices`, only the `voice_id`, no audio) | Own voice per user | The backend prepares the sample first (a temp file that is deleted right away; the audio is not stored or logged) and sends only the trimmed WAV to Mistral. Deleted by "Stimme löschen" in the app, or by account deletion ("Konto löschen" → `DELETE /account`, which deletes the Mistral voice and the Supabase user). Mistral keeps the sample per `retention_notice` (1 day) | Mistral, Supabase |
 
 ## Open points
 
