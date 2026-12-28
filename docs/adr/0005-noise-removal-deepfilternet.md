@@ -16,7 +16,7 @@ The backend removes noise with DeepFilterNet3 (`deep-filter` 0.5.6), limited to 
 
 ## Why
 
-The owner's earlier experience: it removes noise in WhatsApp and in-car recordings clearly.
+My earlier experience showed: it removes noise in WhatsApp and in-car recordings clearly.
 
 A one-time measurement (22 healthy speakers, 51 speakers with voice disorders, artificial noise) showed:
 
