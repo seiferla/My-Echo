@@ -45,7 +45,7 @@ _MESSAGES = {
     "unreadable_audio": "Die Datei konnte nicht gelesen werden. Bitte wähle eine andere Audiodatei.",
     "too_little_speech": (
         "In der Aufnahme ist zu wenig Sprache. Bitte lade eine Aufnahme hoch, in der du "
-        "mindestens 3 Sekunden sprichst, am besten 10 bis 25 Sekunden in einem ruhigen Raum."
+        "mindestens 3 Sekunden sprichst, am besten 10 bis 25 Sekunden. Du kannst auch mehrere Dateien hochladen."
     ),
 }
 

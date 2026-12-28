@@ -33,7 +33,7 @@ loadtest = [
 ]
 # Only needed to build the privacy site for GitHub Pages
 site = [
-    "markdown==3.11.4",
+    "markdown==3.11.5",
 ]
 
 [tool.uv]
