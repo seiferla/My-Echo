@@ -360,6 +360,34 @@ async def get_voice(user_id: CurrentUser):
     return await get_user_voice(user_id)
 
 
+def _check_voice_files(files: list[UploadFile]) -> int:
+    """Checks count and sizes, before the files are read into memory. Returns the total bytes."""
+    if len(files) > VOICE_MAX_FILES:
+        raise HTTPException(400, {
+            "code": "too_many_files",
+            "message": f"Bitte wähle höchstens {VOICE_MAX_FILES} Dateien aus.",
+        })
+    for number, f in enumerate(files, 1):
+        subject = f"Datei {number}" if len(files) > 1 else "Die Datei"
+        if not f.size:
+            raise HTTPException(400, {
+                "code": "empty_file",
+                "message": f"{subject} ist leer. Bitte wähle eine andere Audiodatei.",
+            })
+        if f.size > VOICE_MAX_BYTES:
+            raise HTTPException(413, {
+                "code": "file_too_large",
+                "message": f"{subject} ist zu groß (höchstens 10 MB). Bitte wähle eine kürzere Aufnahme.",
+            })
+    total_bytes = sum(f.size for f in files)
+    if total_bytes > VOICE_MAX_TOTAL_BYTES:
+        raise HTTPException(413, {
+            "code": "files_too_large",
+            "message": "Die Dateien sind zusammen zu groß (höchstens 25 MB). Bitte wähle weniger oder kürzere Aufnahmen.",
+        })
+    return total_bytes
+
+
 @app.post(
     "/voice",
     response_model=VoiceModel,
@@ -383,30 +411,7 @@ async def upload_voice(
     name = name.strip()
     if not name:
         raise HTTPException(400, "voice name is required")
-    # Check count and sizes first, before the files are read into memory.
-    if len(file) > VOICE_MAX_FILES:
-        raise HTTPException(400, {
-            "code": "too_many_files",
-            "message": f"Bitte wähle höchstens {VOICE_MAX_FILES} Dateien aus.",
-        })
-    for number, f in enumerate(file, 1):
-        subject = f"Datei {number}" if len(file) > 1 else "Die Datei"
-        if not f.size:
-            raise HTTPException(400, {
-                "code": "empty_file",
-                "message": f"{subject} ist leer. Bitte wähle eine andere Audiodatei.",
-            })
-        if f.size > VOICE_MAX_BYTES:
-            raise HTTPException(413, {
-                "code": "file_too_large",
-                "message": f"{subject} ist zu groß (höchstens 10 MB). Bitte wähle eine kürzere Aufnahme.",
-            })
-    total_bytes = sum(f.size for f in file)
-    if total_bytes > VOICE_MAX_TOTAL_BYTES:
-        raise HTTPException(413, {
-            "code": "files_too_large",
-            "message": "Die Dateien sind zusammen zu groß (höchstens 25 MB). Bitte wähle weniger oder kürzere Aufnahmen.",
-        })
+    total_bytes = _check_voice_files(file)
     data = [await f.read() for f in file]
 
     # Convert, trim and level the sample first: nothing touches the stored voice if this fails.
