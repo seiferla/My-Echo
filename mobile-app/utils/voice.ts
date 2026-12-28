@@ -17,6 +17,16 @@ export async function fetchVoice(): Promise<Voice | null> {
     return response.json();
 }
 
+/** The user-facing text of an error answer (`detail.message`), or null if there is none. */
+function serverMessage(body: string): string | null {
+    try {
+        const message = JSON.parse(body)?.detail?.message;
+        return typeof message === 'string' ? message : null;
+    } catch {
+        return null;
+    }
+}
+
 /**
  * Uploads an audio sample and clones the voice. Returns the stored voice.
  *
@@ -40,6 +50,8 @@ export async function uploadVoice(opts: {
         headers: await authHeaders(),
     });
     if (result.status < 200 || result.status >= 300) {
+        const message = serverMessage(result.body);
+        if (message) throw new Error(message);
         // Include the server's reason (e.g. "voice sample too large") for the error dialog.
         throw new Error(`HTTP ${result.status} ${result.body}`.trim().slice(0, 300));
     }

@@ -17,6 +17,7 @@ from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
 
+import audio_prep
 import mistral_tts
 import mock_tts
 from tracing import setup_tracing
@@ -362,7 +363,9 @@ async def get_voice(user_id: CurrentUser):
     responses={
         400: {"description": "Consent, voice name or voice sample is missing"},
         413: {"description": "Voice sample is too large"},
+        422: {"description": "Voice sample is unreadable or has too little speech"},
         502: {"description": "Mistral voice creation failed"},
+        503: {"description": "Voice sample could not be prepared"},
     },
 )
 async def upload_voice(
@@ -383,18 +386,39 @@ async def upload_voice(
     if len(data) > VOICE_MAX_BYTES:
         raise HTTPException(413, f"voice sample too large (max {VOICE_MAX_BYTES} bytes)")
 
+    # Convert, trim and level the sample first: nothing touches the stored voice if this fails.
+    try:
+        prepared = await audio_prep.prepare(data)
+    except audio_prep.SampleError as e:
+        logger.warning("voice sample rejected: user=%s, bytes=%d, code=%s", user_id[:8], len(data), e.code)
+        raise HTTPException(422, {"code": e.code, "message": e.message}) from None
+    except Exception as e:
+        logger.error(
+            "voice sample preparation failed: user=%s, bytes=%d, error=%s",
+            user_id[:8], len(data), type(e).__name__,
+        )
+        raise HTTPException(503, {
+            "code": "prepare_failed",
+            "message": "Die Aufnahme konnte gerade nicht verarbeitet werden. Bitte versuche es später noch einmal.",
+        }) from None
+
     # Replace an existing voice: create and store the new one first, then delete the old one.
     # A failed upload must never destroy the voice the user already has.
     old = await get_user_voice(user_id)
 
     try:
-        sample_b64 = base64.b64encode(data).decode()
-        voice_id = await mistral_tts.create_voice(sample_b64, file.filename or "sample.wav", name)
+        sample_b64 = base64.b64encode(prepared.wav).decode()
+        # A fixed filename: the user's filename can contain personal data.
+        voice_id = await mistral_tts.create_voice(sample_b64, "sample.wav", name)
     except Exception as e:
         logger.warning("voice upload failed: user=%s, bytes=%d, error=%s", user_id[:8], len(data), e)
         raise HTTPException(502, f"Mistral voice creation failed: {e}") from None
 
-    logger.info("voice created: user=%s, bytes=%d, file=%s", user_id[:8], len(data), file.content_type)
+    logger.info(
+        "voice created: user=%s, bytes=%d, file=%s, source_s=%.1f, sample_s=%.1f, speech_s=%.1f, snr=%s",
+        user_id[:8], len(data), file.content_type, prepared.source_seconds, prepared.seconds,
+        prepared.speech_seconds, None if prepared.snr_db is None else round(prepared.snr_db, 1),
+    )
 
     await set_user_voice(user_id, voice_id, name, int(time.time() * 1000))
 

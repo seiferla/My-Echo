@@ -5,7 +5,7 @@ A FastAPI service between the app and the cloud. It checks the Supabase login to
 - **Login check:** the token is checked offline with Supabase's public keys (JWKS). Only ES256 and RS256 are allowed.
 - **Data isolation:** the backend connects as the database owner, so every query is limited with `WHERE user_id = ...`.
 - **Schema:** SQL migrations in [`supabase/migrations/`](../supabase/migrations/).
-- **Decisions:** [ADR 0002 — Supabase](adr/0002-supabase-auth-and-database.md), [ADR 0003 — Mistral Voxtral](adr/0003-mistral-voxtral-tts.md).
+- **Decisions:** [ADR 0002 — Supabase](adr/0002-supabase-auth-and-database.md), [ADR 0003 — Mistral Voxtral](adr/0003-mistral-voxtral-tts.md), [ADR 0004 — voice sample preparation](adr/0004-voice-sample-preparation.md).
 
 ## Endpoints
 
@@ -25,7 +25,7 @@ All endpoints except `/health` need a Supabase login token (`Authorization: Bear
 | `POST`   | `/stats/tts`    | Saves the TTS statistics per day                       |
 | `GET`    | `/usage`        | Characters and plays of the current month (UTC) and the monthly quota |
 | `GET`    | `/voice`        | Returns the cloned voice of the user, if any           |
-| `POST`   | `/voice`        | Clones a voice from an audio sample                    |
+| `POST`   | `/voice`        | Clones a voice from an audio sample (converted, trimmed and levelled first, [ADR 0004](adr/0004-voice-sample-preparation.md)) |
 | `DELETE` | `/voice`        | Deletes the cloned voice                               |
 | `DELETE` | `/account`      | Deletes the account with all its data and its voice    |
 | `GET`    | `/metrics`      | Prometheus metrics. Needs `METRICS_TOKEN`; closed if it is empty |

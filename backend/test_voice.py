@@ -9,9 +9,20 @@ from unittest.mock import AsyncMock, patch
 
 from fastapi.testclient import TestClient
 
+import audio_prep
 import main
 from auth import current_user
+from test_audio_prep import encode, read_wav, speech
 from testutils import MARKER, TEST_DB, USER_A, USER_B, LogCapture, clear_user_data, prepare_schema
+
+
+PREPARED = audio_prep.PreparedSample(
+    wav=b"prepared-wav", source_seconds=12.0, seconds=10.0, speech_seconds=9.0,
+    speech_dbfs=-30.0, snr_db=25.0, gain_db=10.0,
+)
+
+
+real_prepare = audio_prep.prepare  # kept before the tests patch it
 
 
 class _VoiceTestCase(unittest.TestCase):
@@ -29,6 +40,10 @@ class _VoiceTestCase(unittest.TestCase):
     def setUp(self):
         clear_user_data()
         self.as_user(USER_A)
+        # The tests upload fake bytes, so the audio preparation is replaced.
+        patcher = patch("audio_prep.prepare", new=AsyncMock(return_value=PREPARED))
+        self.prepare = patcher.start()
+        self.addCleanup(patcher.stop)
 
     def _upload(self, name="My voice", content=b"audio-bytes", consent="true", filename="sample.mp3"):
         return self.client.post(
@@ -53,8 +68,9 @@ class TestVoiceEndpoints(_VoiceTestCase):
         # The sample reached Mistral base64-encoded.
         main.mistral_tts.create_voice.assert_awaited_once()
         args, _ = main.mistral_tts.create_voice.call_args
-        self.assertEqual(args[0].encode(), base64.b64encode(b"audio-bytes"))
-        self.assertEqual(args[1], "sample.mp3")
+        self.assertEqual(args[0].encode(), base64.b64encode(b"prepared-wav"))
+        self.assertEqual(args[1], "sample.wav")
+        self.prepare.assert_awaited_once_with(b"audio-bytes")
         self.assertEqual(args[2], "My voice")
 
         # Stored for the next GET.
@@ -269,6 +285,59 @@ class TestUploadReturnsTheSameVoiceId(_ReplaceVoiceTestCase):
         self.assertEqual(r.status_code, 200, r.text)
         self.assertEqual(self._stored_voice_id(), "voice-1")
         self.delete_voice.assert_not_awaited()
+
+
+class TestUploadPreparesTheSample(_ReplaceVoiceTestCase):
+    def test_a_real_m4a_upload_reaches_mistral_as_a_short_wav(self):
+        self.prepare.side_effect = real_prepare
+        sample = encode(speech(40), "m4a")
+
+        r = self._upload(content=sample, filename="recording.m4a")
+
+        self.assertEqual(r.status_code, 200, r.text)
+        sample_b64 = self.create_voice.call_args.args[0]
+        channels, width, rate, audio = read_wav(base64.b64decode(sample_b64))
+        self.assertEqual((channels, width, rate), (1, 2, audio_prep.SAMPLE_RATE))
+        self.assertLessEqual(len(audio) / rate, audio_prep.MAX_SECONDS)
+
+    def test_a_rejected_sample_is_422_and_keeps_the_old_voice(self):
+        self.given_stored_voice("voice-1")
+        self.prepare.side_effect = audio_prep.SampleError("too_little_speech")
+
+        r = self._upload(name="Second")
+
+        self.assertEqual(r.status_code, 422)
+        self.assertEqual(r.json()["detail"]["code"], "too_little_speech")
+        self.assertIn("zu wenig Sprache", r.json()["detail"]["message"])
+        self.assertEqual(self.calls, [])
+        self.assertEqual(self._stored_voice_id(), "voice-1")
+
+    def test_an_unexpected_error_is_503_and_keeps_the_old_voice(self):
+        self.given_stored_voice("voice-1")
+        self.prepare.side_effect = RuntimeError("audio decoder failed")
+
+        with LogCapture() as logs:
+            r = self._upload(name="Second")
+
+        self.assertEqual(r.status_code, 503)
+        self.assertEqual(r.json()["detail"]["code"], "prepare_failed")
+        self.assertIn("später", r.json()["detail"]["message"])
+        self.assertEqual(self.calls, [])
+        self.assertEqual(self._stored_voice_id(), "voice-1")
+        self.assertTrue(any("error=RuntimeError" in line for line in logs.lines), logs.lines)
+
+    def test_filename_and_content_never_reach_the_logs(self):
+        self.prepare.side_effect = real_prepare
+
+        with LogCapture() as logs:
+            ok = self._upload(content=encode(speech(5), "wav"), filename=f"{MARKER}.wav")
+            rejected = self._upload(content=MARKER.encode(), filename=f"{MARKER}.wav")
+
+        self.assertEqual((ok.status_code, rejected.status_code), (200, 422))
+        self.assertTrue(any("voice created" in line for line in logs.lines), logs.lines)
+        self.assertTrue(any("voice sample rejected" in line for line in logs.lines), logs.lines)
+        self.assertFalse([line for line in logs.lines if MARKER in line])
+        self.assertNotIn(MARKER, str(self.create_voice.call_args))
 
 
 class TestVoiceIsolation(_VoiceTestCase):

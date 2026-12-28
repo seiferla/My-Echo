@@ -21,7 +21,7 @@ RUN uv sync --locked --no-dev --no-install-project --no-cache --no-build \
     && pip uninstall -y pip
 
 # Only the app modules: no tests, no .env, no local files.
-COPY auth.py db.py emotion_tags.py main.py mistral_tts.py mock_tts.py schemas.py tracing.py ./
+COPY audio_decode.py audio_prep.py auth.py db.py emotion_tags.py main.py mistral_tts.py mock_tts.py schemas.py tracing.py ./
 
 RUN useradd -m -u 1000 appuser
 USER appuser

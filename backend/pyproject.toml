@@ -17,6 +17,8 @@ dependencies = [
     "opentelemetry-exporter-otlp-proto-http>=1.46.1",
     "opentelemetry-instrumentation-fastapi>=0.67b1",
     "opentelemetry-instrumentation-httpx>=0.67b1",
+    "numpy~=2.5.5",
+    "av~=19.1.0",
 ]
 
 [dependency-groups]
