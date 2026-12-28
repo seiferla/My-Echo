@@ -236,8 +236,10 @@ class TestDetection(unittest.TestCase):
         self.assertLess(sample.seconds, 10)
 
     def test_hiss_is_not_speech(self):
+        data = write_wav(with_noise(silence(10), -40))
+
         with self.assertRaises(audio_prep.SampleError) as caught:
-            audio_prep.prepare_sync([write_wav(with_noise(silence(10), -40))])
+            audio_prep.prepare_sync([data])
 
         self.assertEqual(caught.exception.code, "too_little_speech")
 
@@ -357,8 +359,9 @@ class TestWhitelist(unittest.TestCase):
             self.assertGreater(sum(f.samples for f in container.decode(audio=0)), 4 * RATE)
         with self.assertRaises(av.error.FFmpegError):
             av.open(path, options={**unsafe, **audio_decode.OPTIONS})
+        data = text.encode()
         with self.assertRaises(audio_prep.SampleError) as caught:
-            audio_prep.prepare_sync([text.encode()])
+            audio_prep.prepare_sync([data])
         self.assertEqual(caught.exception.code, "unreadable_audio")
 
     def test_m3u8(self):
@@ -459,9 +462,10 @@ class TestDecoderProcess(unittest.TestCase):
                 self.run_script("import os, sys\nsys.exit(8 if 'DATABASE_URL' in os.environ else 7)")
 
     def test_a_timeout_is_not_a_sample_error(self):
+        data = write_wav(speech(5))
         with patch.object(audio_prep, "DECODE_TIMEOUT", 0.0001):
             with self.assertRaises(subprocess.TimeoutExpired):
-                audio_prep.prepare_sync([write_wav(speech(5))])
+                audio_prep.prepare_sync([data])
 
     def test_no_temp_files_are_left(self):
         good = write_wav(speech(5))
