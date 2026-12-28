@@ -8,10 +8,16 @@ const mockUpload = jest.fn<(url: string, options: unknown) => Promise<UploadResu
 const mockFileState = { exists: true };
 const mockFileUris: string[] = [];
 
+const mockExpoFetch = jest.fn<(url: string, init: object) => Promise<unknown>>();
+jest.mock('expo/fetch', () => ({
+    fetch: (url: string, init: object) => mockExpoFetch(url, init),
+}));
 jest.mock('expo-file-system', () => ({
     UploadType: { MULTIPART: 'MULTIPART' },
     File: class {
+        uri: string;
         constructor(uri: string) {
+            this.uri = uri;
             mockFileUris.push(uri);
         }
         get exists() {
@@ -30,7 +36,10 @@ const AUTH = { Authorization: 'Bearer test' };
 
 const VOICE = { voiceId: 'v1', name: 'Anna', createdAt: 1, consentedAt: 2 };
 
-const UPLOAD_OPTS = { uri: 'file:///sample.m4a', mimeType: 'audio/mp4', name: 'Anna', consent: true };
+const FILE = { uri: 'file:///sample.m4a', mimeType: 'audio/mp4' };
+const SECOND = { uri: 'file:///second.mp3', mimeType: 'audio/mpeg' };
+const UPLOAD_OPTS = { files: [FILE], name: 'Anna', consent: true };
+const SEVERAL = { ...UPLOAD_OPTS, files: [FILE, SECOND] };
 
 let fetchSpy: jest.SpiedFunction<typeof fetch>;
 
@@ -50,6 +59,7 @@ beforeEach(() => {
     mockFileState.exists = true;
     mockFileUris.length = 0;
     mockUpload.mockReset();
+    mockExpoFetch.mockReset();
     fetchSpy = jest.spyOn(globalThis, 'fetch');
 });
 
@@ -105,7 +115,7 @@ describe('uploadVoice', () => {
 
         await uploadVoice(UPLOAD_OPTS);
 
-        expect(mockFileUris).toEqual([UPLOAD_OPTS.uri]);
+        expect(mockFileUris).toEqual([FILE.uri]);
     });
 
     it('sends a native multipart upload with file field, mime type and auth headers', async () => {
@@ -192,6 +202,76 @@ describe('uploadVoice', () => {
         const error = await uploadVoice(UPLOAD_OPTS).catch((e: Error) => e);
 
         expect((error as Error).message).toHaveLength(300);
+    });
+});
+
+describe('uploadVoice with several files', () => {
+    let appended: [string, unknown][];
+
+    beforeEach(() => {
+        appended = [];
+        // Jest's FormData turns objects into strings; the app's FormData keeps them.
+        jest.spyOn(FormData.prototype, 'append').mockImplementation(
+            (key: string, value: unknown) => void appended.push([key, value]),
+        );
+    });
+
+    function answers(status: number, body: string) {
+        mockExpoFetch.mockResolvedValue({ status, text: async () => body });
+    }
+
+    it('posts all files under "file" in their order, with name and consent', async () => {
+        answers(200, JSON.stringify(VOICE));
+
+        await expect(uploadVoice(SEVERAL)).resolves.toEqual(VOICE);
+
+        expect(appended.map(([key, value]) => [key, typeof value === 'string' ? value : (value as { uri: string }).uri])).toEqual([
+            ['name', 'Anna'],
+            ['consent', 'true'],
+            ['file', FILE.uri],
+            ['file', SECOND.uri],
+        ]);
+        expect(mockUpload).not.toHaveBeenCalled();
+    });
+
+    it('sends only the auth headers: expo/fetch sets the multipart Content-Type', async () => {
+        answers(200, JSON.stringify(VOICE));
+
+        await uploadVoice(SEVERAL);
+
+        expect(mockExpoFetch).toHaveBeenCalledWith(BACKEND_VOICE_URL, {
+            method: 'POST',
+            headers: AUTH,
+            body: expect.any(FormData),
+        });
+    });
+
+    it('sends nothing when one file is missing', async () => {
+        mockFileState.exists = false;
+
+        await expect(uploadVoice(SEVERAL)).rejects.toThrow('Datei nicht lesbar');
+        expect(mockExpoFetch).not.toHaveBeenCalled();
+    });
+
+    it('throws exactly the detail message of the server', async () => {
+        const message = 'Datei 2 konnte nicht gelesen werden.';
+        answers(422, JSON.stringify({ detail: { code: 'unreadable_audio', message } }));
+
+        const error = await uploadVoice(SEVERAL).catch((e: Error) => e);
+
+        expect((error as Error).message).toBe(message);
+    });
+
+    it('throws the status and body without a message text', async () => {
+        answers(413, 'too large');
+
+        await expect(uploadVoice(SEVERAL)).rejects.toThrow('HTTP 413 too large');
+    });
+
+    it('passes on a network error', async () => {
+        mockExpoFetch.mockRejectedValue(new Error('offline'));
+
+        await expect(uploadVoice(SEVERAL)).rejects.toThrow('offline');
     });
 });
 

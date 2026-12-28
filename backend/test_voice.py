@@ -18,7 +18,7 @@ from testutils import MARKER, TEST_DB, USER_A, USER_B, LogCapture, clear_user_da
 
 PREPARED = audio_prep.PreparedSample(
     wav=b"prepared-wav", source_seconds=12.0, seconds=10.0, speech_seconds=9.0,
-    speech_dbfs=-30.0, snr_db=25.0, gain_db=10.0,
+    speech_dbfs=-30.0, snr_db=25.0, gain_db=10.0, files=1,
 )
 
 
@@ -70,7 +70,7 @@ class TestVoiceEndpoints(_VoiceTestCase):
         args, _ = main.mistral_tts.create_voice.call_args
         self.assertEqual(args[0].encode(), base64.b64encode(b"prepared-wav"))
         self.assertEqual(args[1], "sample.wav")
-        self.prepare.assert_awaited_once_with(b"audio-bytes")
+        self.prepare.assert_awaited_once_with([b"audio-bytes"])
         self.assertEqual(args[2], "My voice")
 
         # Stored for the next GET.
@@ -95,6 +95,8 @@ class TestVoiceEndpoints(_VoiceTestCase):
         r = self._upload(content=b"")
 
         self.assertEqual(r.status_code, 400)
+        self.assertEqual(r.json()["detail"]["code"], "empty_file")
+        self.assertTrue(r.json()["detail"]["message"].startswith("Die Datei ist leer"))
         main.mistral_tts.create_voice.assert_not_awaited()
 
     @patch("mistral_tts.create_voice", new=AsyncMock(return_value="voice-new"))
@@ -103,6 +105,8 @@ class TestVoiceEndpoints(_VoiceTestCase):
             r = self._upload(content=b"12345")
 
         self.assertEqual(r.status_code, 413)
+        self.assertEqual(r.json()["detail"]["code"], "file_too_large")
+        self.assertTrue(r.json()["detail"]["message"].startswith("Die Datei ist zu groß (höchstens 10 MB)"))
         main.mistral_tts.create_voice.assert_not_awaited()
 
     @patch("mistral_tts.delete_voice", new=AsyncMock())
@@ -338,6 +342,80 @@ class TestUploadPreparesTheSample(_ReplaceVoiceTestCase):
         self.assertTrue(any("voice sample rejected" in line for line in logs.lines), logs.lines)
         self.assertFalse([line for line in logs.lines if MARKER in line])
         self.assertNotIn(MARKER, str(self.create_voice.call_args))
+
+
+class TestUploadSeveralFiles(_ReplaceVoiceTestCase):
+    def _upload_files(self, *contents):
+        return self.client.post(
+            "/voice",
+            data={"name": "Several", "consent": "true"},
+            files=[("file", (f"{MARKER}-{i}.wav", content, "audio/wav")) for i, content in enumerate(contents)],
+        )
+
+    def assert_refused(self, r, status):
+        self.assertEqual(r.status_code, status, r.text)
+        self.prepare.assert_not_awaited()
+        self.create_voice.assert_not_awaited()
+
+    def test_all_files_are_prepared_in_their_order(self):
+        r = self._upload_files(b"1", b"2", b"3", b"4", b"5")
+
+        self.assertEqual(r.status_code, 200, r.text)
+        self.prepare.assert_awaited_once_with([b"1", b"2", b"3", b"4", b"5"])
+        self.create_voice.assert_awaited_once()
+
+    def test_real_files_reach_mistral_as_one_short_wav(self):
+        self.prepare.side_effect = real_prepare
+
+        with LogCapture() as logs:
+            r = self._upload_files(encode(speech(20), "m4a"), encode(speech(20), "mp3"), encode(speech(2), "wav"))
+
+        self.assertEqual(r.status_code, 200, r.text)
+        _, _, rate, audio = read_wav(base64.b64decode(self.create_voice.call_args.args[0]))
+        self.assertLessEqual(len(audio) / rate, audio_prep.MAX_SECONDS)
+        self.assertTrue(any("files=3" in line for line in logs.lines), logs.lines)
+        self.assertFalse([line for line in logs.lines if MARKER in line])
+
+    def test_an_unreadable_second_file_is_422_and_keeps_the_old_voice(self):
+        self.given_stored_voice("voice-1")
+        self.prepare.side_effect = real_prepare
+
+        r = self._upload_files(encode(speech(5), "wav"), b"no audio")
+
+        self.assertEqual(r.status_code, 422, r.text)
+        self.assertTrue(r.json()["detail"]["message"].startswith("Datei 2 konnte nicht gelesen werden"))
+        self.assertNotIn(MARKER, r.text)
+        self.assertEqual(self.calls, [])
+        self.assertEqual(self._stored_voice_id(), "voice-1")
+
+    def test_six_files_are_400(self):
+        r = self._upload_files(*[b"x"] * 6)
+
+        self.assert_refused(r, 400)
+        self.assertEqual(r.json()["detail"]["code"], "too_many_files")
+        self.assertIn("höchstens 5", r.json()["detail"]["message"])
+
+    def test_one_empty_file_is_400(self):
+        r = self._upload_files(b"1", b"")
+
+        self.assert_refused(r, 400)
+        self.assertEqual(r.json()["detail"]["code"], "empty_file")
+        self.assertTrue(r.json()["detail"]["message"].startswith("Datei 2 ist leer"))
+
+    def test_one_file_too_large_is_413(self):
+        with patch.object(main, "VOICE_MAX_BYTES", 4):
+            r = self._upload_files(b"1", b"12345")
+
+        self.assert_refused(r, 413)
+        self.assertEqual(r.json()["detail"]["code"], "file_too_large")
+        self.assertTrue(r.json()["detail"]["message"].startswith("Datei 2 ist zu groß"))
+
+    def test_all_files_together_too_large_is_413(self):
+        with patch.object(main, "VOICE_MAX_TOTAL_BYTES", 8):
+            r = self._upload_files(b"1234", b"1234", b"1")
+
+        self.assert_refused(r, 413)
+        self.assertEqual(r.json()["detail"]["code"], "files_too_large")
 
 
 class TestVoiceIsolation(_VoiceTestCase):

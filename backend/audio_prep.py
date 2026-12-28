@@ -1,7 +1,7 @@
-"""Prepares an uploaded voice sample before it is sent to Mistral for voice cloning.
+"""Prepares the uploaded voice files before they are sent to Mistral for voice cloning.
 
-Mistral accepts only MP3 or WAV with at most 30 s. This module decodes the upload (audio_decode.py),
-shortens long pauses, cuts the length and sets the level.
+Mistral accepts only one sample, MP3 or WAV with at most 30 s. This module decodes every upload
+(audio_decode.py), shortens long pauses, cuts the length, sets the level and joins the files.
 
 Privacy: the audio is never kept and never logged. The temp file for the decoder is deleted right away.
 The voice may be breathy, weak or creaky, so nothing here changes the timbre:
@@ -38,7 +38,7 @@ _WIN = SAMPLE_RATE * 30 // 1000  # analysis window: 30 ms
 _HOP = SAMPLE_RATE * 10 // 1000  # step: 10 ms
 _MIN_RUN_FRAMES = 5  # shorter "speech" (under 50 ms) is a click
 _FADE = SAMPLE_RATE * 10 // 1000
-_MIN_CUT_SECONDS = 15.0  # a shorter result than this is not worth ending at a pause
+# A part is cut at a pause only in the last 40 % of its share: with one file between 15 s and 25 s.
 _MIN_PAUSE = SAMPLE_RATE * 100 // 1000  # shortest pause to cut in: 100 ms
 
 _MESSAGES = {
@@ -53,21 +53,24 @@ _MESSAGES = {
 class SampleError(Exception):
     """The uploaded sample cannot be used. `message` is shown to the user."""
 
-    def __init__(self, code: str):
+    def __init__(self, code: str, file_number: int | None = None):
         super().__init__(code)
         self.code = code
         self.message = _MESSAGES[code]
+        if file_number:  # only set when there are several files
+            self.message = self.message.replace("Die Datei", f"Datei {file_number}")
 
 
 @dataclass(frozen=True)
 class PreparedSample:
     wav: bytes  # PCM16, mono, 24 kHz
-    source_seconds: float
+    source_seconds: float  # of all files together
     seconds: float
     speech_seconds: float
-    speech_dbfs: float  # before the gain
-    snr_db: float | None
-    gain_db: float
+    speech_dbfs: float  # of the quietest file, before the gain
+    snr_db: float | None  # of the noisiest file
+    gain_db: float  # the largest gain of one file
+    files: int
 
 
 def decode(data: bytes) -> np.ndarray:
@@ -157,22 +160,40 @@ def _fade(piece: np.ndarray, at_start: bool, at_end: bool) -> np.ndarray:
     return piece
 
 
-def _cut(audio: np.ndarray, mask: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Joins the parts with speech, at most MAX_SECONDS. Returns the audio and its speech mask."""
+def _trim(audio: np.ndarray, mask: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Joins the parts with speech. Returns the audio and its speech mask."""
     segments = _kept_segments(mask)
     if not segments:
         return np.empty(0), np.empty(0, dtype=bool)
     result = np.concatenate([_fade(audio[s:e], s > 0, e < len(audio)) for s, e in segments])
-    speech = np.concatenate([mask[s:e] for s, e in segments])
+    return result, np.concatenate([mask[s:e] for s, e in segments])
 
-    limit = int(MAX_SECONDS * SAMPLE_RATE)
-    if len(result) <= limit:
-        return result, speech
-    # Too long: cut in the middle of the last pause after 15 s, so no word is cut in two.
-    first = int(_MIN_CUT_SECONDS * SAMPLE_RATE)
+
+def _shares(lengths: list[int], total: int) -> list[int]:
+    """Splits `total` samples fairly. What a short file does not need goes to the others."""
+    shares = list(lengths)
+    longer = list(range(len(lengths)))
+    while longer:
+        share = total // len(longer)
+        fits = [i for i in longer if lengths[i] <= share]
+        if not fits:
+            for i in longer:
+                shares[i] = share
+            break
+        total -= sum(lengths[i] for i in fits)
+        longer = [i for i in longer if i not in fits]
+    return shares
+
+
+def _shorten(audio: np.ndarray, speech: np.ndarray, limit: int) -> tuple[np.ndarray, np.ndarray]:
+    """Cuts to at most `limit` samples."""
+    if len(audio) <= limit:
+        return audio, speech
+    # Cut in the middle of the last pause near the end, so no word is cut in two.
+    first = limit * 3 // 5
     pauses = [(s, e) for s, e in _runs(~speech[first:limit]) if e - s >= _MIN_PAUSE]
     cut = first + sum(pauses[-1]) // 2 if pauses else limit
-    return _fade(result[:cut], False, True), speech[:cut]
+    return _fade(audio[:cut], False, True), speech[:cut]
 
 
 def _snr_db(power: np.ndarray, speech: np.ndarray) -> float | None:
@@ -195,37 +216,65 @@ def _to_wav(audio: np.ndarray) -> bytes:
     return buffer.getvalue()
 
 
-def _prepare(data: bytes) -> PreparedSample:
-    audio = decode(data)
-    power = _frame_power(audio)
-    speech = _speech_frames(power)
-    result, mask = _cut(audio, _sample_mask(speech, len(audio)))
+def _prepare(files: list[bytes]) -> PreparedSample:
+    limit = int(MAX_SECONDS * SAMPLE_RATE)
+    source_samples = 0
+    parts, snrs = [], []
+    for number, data in enumerate(files, 1):
+        try:
+            audio = decode(data)
+        except SampleError as e:
+            raise SampleError(e.code, number if len(files) > 1 else None) from None
+        source_samples += len(audio)
+        power = _frame_power(audio)
+        speech = _speech_frames(power)
+        result, mask = _trim(audio, _sample_mask(speech, len(audio)))
+        if not mask.any():
+            continue  # no speech at all: leave this file out
+        # No part can get more than `limit` samples. The copies free the long arrays.
+        parts.append((result[:limit + 1].copy(), mask[:limit + 1].copy()))
+        snrs.append(_snr_db(power, speech))
 
-    speech_seconds = float(np.count_nonzero(mask)) / SAMPLE_RATE
+    shares = _shares([len(result) for result, _ in parts], limit)
+    parts = [_shorten(result, mask, share) for (result, mask), share in zip(parts, shares)]
+
+    speech_seconds = float(sum(np.count_nonzero(mask) for _, mask in parts)) / SAMPLE_RATE
     if speech_seconds < MIN_SPEECH_SECONDS:
         raise SampleError("too_little_speech")
 
-    speech_dbfs = float(10 * np.log10(np.mean(np.square(result[mask]))))
-    peak_dbfs = float(20 * np.log10(np.max(np.abs(result))))
-    gain_db = min(TARGET_SPEECH_DBFS - speech_dbfs, PEAK_LIMIT_DBFS - peak_dbfs)
+    # Recordings have different levels, so every file gets its own constant gain.
+    # The gain also keeps the peak of every part, and so of the sample, at or below PEAK_LIMIT_DBFS.
+    levels, gains, pieces = [], [], []
+    for index, (result, mask) in enumerate(parts):
+        speech_dbfs = float(10 * np.log10(np.mean(np.square(result[mask]))))
+        peak_dbfs = float(20 * np.log10(np.max(np.abs(result))))
+        gain_db = min(TARGET_SPEECH_DBFS - speech_dbfs, PEAK_LIMIT_DBFS - peak_dbfs)
+        levels.append(speech_dbfs)
+        gains.append(gain_db)
+        # Fade at the joints between two files, so there are no clicks.
+        pieces.append(_fade(result * 10 ** (gain_db / 20), index > 0, index < len(parts) - 1))
+    joined = np.concatenate(pieces)
+
     return PreparedSample(
-        wav=_to_wav(result * 10 ** (gain_db / 20)),
-        source_seconds=len(audio) / SAMPLE_RATE,
-        seconds=len(result) / SAMPLE_RATE,
+        wav=_to_wav(joined),
+        source_seconds=source_samples / SAMPLE_RATE,
+        seconds=len(joined) / SAMPLE_RATE,
         speech_seconds=speech_seconds,
-        speech_dbfs=speech_dbfs,
-        snr_db=_snr_db(power, speech),
-        gain_db=gain_db,
+        speech_dbfs=min(levels),
+        snr_db=min((snr for snr in snrs if snr is not None), default=None),
+        gain_db=max(gains),
+        files=len(files),
     )
 
 
-def prepare_sync(data: bytes) -> PreparedSample:
-    """Raises SampleError when the sample cannot be used."""
+def prepare_sync(files: list[bytes]) -> PreparedSample:
+    """Joins the files to one sample. Raises SampleError when they cannot be used."""
     # Only numbers in the span. No exception text: it could carry data of the user.
     with _tracer.start_as_current_span(
         "voice.prepare", record_exception=False, set_status_on_exception=False
     ) as span:
-        sample = _prepare(data)
+        sample = _prepare(files)
+        span.set_attribute("audio.files", sample.files)
         span.set_attribute("audio.source_seconds", sample.source_seconds)
         span.set_attribute("audio.seconds", sample.seconds)
         span.set_attribute("audio.speech_seconds", sample.speech_seconds)
@@ -239,6 +288,6 @@ def prepare_sync(data: bytes) -> PreparedSample:
 _semaphore = asyncio.Semaphore(1)
 
 
-async def prepare(data: bytes) -> PreparedSample:
+async def prepare(files: list[bytes]) -> PreparedSample:
     async with _semaphore:
-        return await asyncio.to_thread(prepare_sync, data)
+        return await asyncio.to_thread(prepare_sync, files)

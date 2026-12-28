@@ -1,4 +1,5 @@
 import { File, UploadType } from 'expo-file-system';
+import { fetch as expoFetch } from 'expo/fetch';
 import { authHeaders } from './supabase';
 import { BACKEND_VOICE_URL } from './config';
 
@@ -27,35 +28,53 @@ function serverMessage(body: string): string | null {
     }
 }
 
+/** The stored voice from the answer of an upload, or an error with a text for the user. */
+function parseUpload(status: number, body: string): Voice {
+    if (status < 200 || status >= 300) {
+        const message = serverMessage(body);
+        if (message) throw new Error(message);
+        // Include the server's reason (e.g. "voice name is required") for the error dialog.
+        throw new Error(`HTTP ${status} ${body}`.trim().slice(0, 300));
+    }
+    return JSON.parse(body);
+}
+
 /**
- * Uploads an audio sample and clones the voice. Returns the stored voice.
+ * Uploads one or more audio files and clones one voice from them. Returns the stored voice.
  *
- * Uses the native multipart upload of expo-file-system instead of fetch + FormData:
- * the file is streamed from disk, so a { uri } FormData entry cannot fail silently.
+ * One file uses the native multipart upload of expo-file-system: the file is streamed from disk
+ * and this path is proven on devices. It can send only one file per request, so several files
+ * go through expo/fetch with FormData. expo/fetch reads each `File` with `bytes()` into memory,
+ * takes the part's filename and type from `name` and `type`, and sets the Content-Type header
+ * with the boundary itself. Do not use a { uri } FormData entry: expo/fetch does not support it.
  */
 export async function uploadVoice(opts: {
-    uri: string;
-    mimeType: string;
+    files: { uri: string; mimeType: string }[];
     name: string;
     consent: boolean;
 }): Promise<Voice> {
-    const file = new File(opts.uri);
-    if (!file.exists) throw new Error('Datei nicht lesbar');
+    const files = opts.files.map(({ uri }) => new File(uri));
+    if (files.some((file) => !file.exists)) throw new Error('Datei nicht lesbar');
+    const fields = { name: opts.name, consent: opts.consent ? 'true' : 'false' };
+    const headers = await authHeaders();
 
-    const result = await file.upload(BACKEND_VOICE_URL, {
-        uploadType: UploadType.MULTIPART,
-        fieldName: 'file',
-        mimeType: opts.mimeType,
-        parameters: { name: opts.name, consent: opts.consent ? 'true' : 'false' },
-        headers: await authHeaders(),
-    });
-    if (result.status < 200 || result.status >= 300) {
-        const message = serverMessage(result.body);
-        if (message) throw new Error(message);
-        // Include the server's reason (e.g. "voice sample too large") for the error dialog.
-        throw new Error(`HTTP ${result.status} ${result.body}`.trim().slice(0, 300));
+    if (files.length === 1) {
+        const result = await files[0].upload(BACKEND_VOICE_URL, {
+            uploadType: UploadType.MULTIPART,
+            fieldName: 'file',
+            mimeType: opts.files[0].mimeType,
+            parameters: fields,
+            headers,
+        });
+        return parseUpload(result.status, result.body);
     }
-    return JSON.parse(result.body);
+
+    const form = new FormData();
+    form.append('name', fields.name);
+    form.append('consent', fields.consent);
+    for (const file of files) form.append('file', file);
+    const response = await expoFetch(BACKEND_VOICE_URL, { method: 'POST', headers, body: form });
+    return parseUpload(response.status, await response.text());
 }
 
 /** Deletes the user's cloned voice. */
