@@ -77,6 +77,30 @@ def references(clip: data.Clip) -> dict:
     return result
 
 
+def score(clip: data.Clip, stage: str, signal: np.ndarray, ref: dict, words: bool) -> dict:
+    """The measures of one stage."""
+    import metrics
+
+    m = models()
+    values = {}
+    vector = m["speaker"].embed(signal, filters.RATE)
+    values["sim_same"] = float(vector @ ref["same"][stage])
+    if "other" in ref:
+        values["sim_other"] = float(vector @ ref["other"][stage])
+    if stage == "filter":
+        top = min(clip.rate, filters.RATE) / 2
+        values["lsd_low"], values["lsd_high"] = metrics.log_spectral_distance(
+            ref["base"], signal, ref["mask"], filters.RATE, top)
+        values["si_sdr"] = metrics.si_sdr(ref["base"], signal)
+    else:
+        values.update(m["dnsmos"].score(signal, filters.RATE))
+        if words:
+            text, _ = m["whisper"].transcribe(signal, filters.RATE)
+            values["error"] = metrics.error_rate(clip.text, text, characters=clip.set == "B")
+            values["text"] = text
+    return values
+
+
 def measure(clip: data.Clip, row: dict, variant: str, audio: np.ndarray, ref: dict, words: bool) -> dict:
     """Both stages: the filtered untrimmed audio, and after the production trimming and gain."""
     import metrics
@@ -102,23 +126,7 @@ def measure(clip: data.Clip, row: dict, variant: str, audio: np.ndarray, ref: di
     for stage, signal in (("filter", audio), ("pipeline", piped)):
         if signal is None:
             continue  # the pipeline found no speech: nothing to score
-        values = {}
-        vector = m["speaker"].embed(signal, filters.RATE)
-        values["sim_same"] = float(vector @ ref["same"][stage])
-        if "other" in ref:
-            values["sim_other"] = float(vector @ ref["other"][stage])
-        if stage == "filter":
-            top = min(clip.rate, filters.RATE) / 2
-            values["lsd_low"], values["lsd_high"] = metrics.log_spectral_distance(
-                ref["base"], signal, ref["mask"], filters.RATE, top)
-            values["si_sdr"] = metrics.si_sdr(ref["base"], signal)
-        else:
-            values.update(m["dnsmos"].score(signal, filters.RATE))
-            if words:
-                text, _ = m["whisper"].transcribe(signal, filters.RATE)
-                values["error"] = metrics.error_rate(clip.text, text, characters=clip.set == "B")
-                values["text"] = text
-        result["stages"][stage] = values
+        result["stages"][stage] = score(clip, stage, signal, ref, words)
     if variant == "none" and row["condition"] == "clean":
         # Stored once: embeddings for the same / different speaker scale, and the word times.
         result["embedding"] = ref["same"]["filter"].tolist()

@@ -160,7 +160,7 @@ def pipeline(audio: np.ndarray, denoise: bool = False):
     """
     with patch.dict(os.environ, {"VOICE_DENOISE": "on" if denoise else "off"}), \
             patch.object(audio_prep, "_DEEP_FILTER", str(DEEP_FILTER)), \
-            patch.object(audio_prep, "decode", lambda _: audio), \
+            patch.object(audio_prep, "decode", return_value=audio), \
             patch.object(audio_prep, "MIN_SPEECH_SECONDS", 0.001):
         try:
             sample = audio_prep._prepare([b""])

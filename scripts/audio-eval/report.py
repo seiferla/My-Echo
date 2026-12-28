@@ -1,6 +1,7 @@
 """Turns the cached per clip results into results/report.md, summary.csv, manifest.csv and the
 listening examples. Called by run.py."""
 import csv
+import itertools
 import json
 from pathlib import Path
 
@@ -15,6 +16,7 @@ WORK = data.WORK
 LISTEN = data.ROOT / "listen"
 MEASURES = ["sim_other", "sim_same", "error", "sig", "bak", "ovr", "lsd_low", "lsd_high", "si_sdr",
             "recall", "false_alarm", "speech_cut", "rejected"]
+SIM_SAME, SNR_DB = "sim same", "SNR dB"  # column titles used in more than one table
 MARKERS = "<!-- findings: written by hand, kept by report.py -->", "<!-- end findings -->"
 
 
@@ -62,13 +64,13 @@ def mean(rows, set_, level, variant, measure, stage, digits=3) -> str:
 def measure_tables(rows: list[dict]) -> list[str]:
     parts = []
     columns = {
-        ("A", "pipeline"): [("sim other", "sim_other", 3), ("sim same", "sim_same", 3), ("WER %", "error", 1),
+        ("A", "pipeline"): [("sim other", "sim_other", 3), (SIM_SAME, "sim_same", 3), ("WER %", "error", 1),
                             ("SIG", "sig", 2), ("BAK", "bak", 2), ("OVRL", "ovr", 2)],
-        ("B", "pipeline"): [("sim same", "sim_same", 3), ("CER %", "error", 1), ("SIG", "sig", 2),
+        ("B", "pipeline"): [(SIM_SAME, "sim_same", 3), ("CER %", "error", 1), ("SIG", "sig", 2),
                             ("BAK", "bak", 2), ("OVRL", "ovr", 2)],
-        ("A", "filter"): [("sim other", "sim_other", 3), ("sim same", "sim_same", 3),
+        ("A", "filter"): [("sim other", "sim_other", 3), (SIM_SAME, "sim_same", 3),
                           ("LSD <4k dB", "lsd_low", 2), ("LSD >4k dB", "lsd_high", 2), ("SI-SDR dB", "si_sdr", 1)],
-        ("B", "filter"): [("sim same", "sim_same", 3), ("LSD <4k dB", "lsd_low", 2),
+        ("B", "filter"): [(SIM_SAME, "sim_same", 3), ("LSD <4k dB", "lsd_low", 2),
                           ("LSD >4k dB", "lsd_high", 2), ("SI-SDR dB", "si_sdr", 1)],
     }
     titles = {"A": "healthy (A)", "B": "disordered (B)"}
@@ -81,7 +83,7 @@ def measure_tables(rows: list[dict]) -> list[str]:
                     continue  # compared with itself
                 lines.append([level, variant] + [mean(rows, set_, level, variant, m, stage, d) for _, m, d in cols])
         parts.append(f"### Set {titles[set_]}, {name}\n\nMean over speakers.\n\n"
-                     + table(["SNR dB", "variant"] + [c[0] for c in cols], lines))
+                     + table([SNR_DB, "variant"] + [c[0] for c in cols], lines))
     return parts
 
 
@@ -98,14 +100,34 @@ def difference_table(rows: list[dict]) -> str:
                 lines.append([set_, level, variant, similarity["n"], cell(similarity, 3),
                               cell(rules.paired(rows, set_, level, variant, "error"), 1),
                               cell(rules.paired(rows, set_, level, variant, "ovr"), 2)])
-    return table(["set", "SNR dB", "variant", "n", "similarity (A: other, B: same)", "WER / CER points",
+    return table(["set", SNR_DB, "variant", "n", "similarity (A: other, B: same)", "WER / CER points",
                   "DNSMOS OVRL"], lines)
 
 
-def decision(rows: list[dict]) -> str:
-    def word(value):
-        return "-" if value is None else "pass" if value else "FAIL"
+def word(value: bool | None) -> str:
+    if value is None:
+        return "-"
+    return "pass" if value else "FAIL"
 
+
+def gated_filters(rows: list[dict], gated: list[str]) -> list[str]:
+    """For every filter in `gated`: choose a snr_db threshold and check it on other speakers."""
+    out = []
+    for variant in gated:
+        train, test = rules.split_speakers(rows)
+        threshold = rules.choose_threshold(train, variant)
+        if threshold is None:
+            out.append(f"{variant}: no threshold keeps rule 1 on the first half of the speakers.")
+            continue
+        result = rules.decide(rules.gate(test, variant, threshold), variant)
+        out.append(f"{variant}: filter if snr_db < {threshold:.0f}. On the other half of the speakers: "
+                   + ", ".join(f"rule {r} {word(result[r][0])}" for r in (1, 2, 3)) + "\n\n"
+                   + "\n".join(f"- rule {r}: {t} {'ok' if ok else 'FAIL'}"
+                               for r in (1, 2, 3) for t, ok in result[r][1]))
+    return out
+
+
+def decision(rows: list[dict]) -> str:
     out, lines, details, gated = [], [], [], []
     for variant in rules.FILTERS:
         main, second = rules.decide(rows, variant), rules.decide(rows, variant, "filter")
@@ -124,17 +146,7 @@ def decision(rows: list[dict]) -> str:
     out.append("### Gated filters (only for filters that fail rule 1 and pass 2 and 3)")
     if not gated:
         out.append("No filter is in that case, so no gate was evaluated.")
-    for variant in gated:
-        train, test = rules.split_speakers(rows)
-        threshold = rules.choose_threshold(train, variant)
-        if threshold is None:
-            out.append(f"{variant}: no threshold keeps rule 1 on the first half of the speakers.")
-            continue
-        result = rules.decide(rules.gate(test, variant, threshold), variant)
-        out.append(f"{variant}: filter if snr_db < {threshold:.0f}. On the other half of the speakers: "
-                   + ", ".join(f"rule {r} {word(result[r][0])}" for r in (1, 2, 3)) + "\n\n"
-                   + "\n".join(f"- rule {r}: {t} {'ok' if ok else 'FAIL'}"
-                               for r in (1, 2, 3) for t, ok in result[r][1]))
+    out += gated_filters(rows, gated)
     return "\n\n".join(out)
 
 
@@ -191,7 +203,7 @@ def detection_table(rows: list[dict]) -> str:
                               f"{np.mean(cut):.1%}", f"{max(cut):.0%}",
                               f"{sum(int(r['rejected']) for r in chosen)}/{len(chosen)}" if set_ == "A" else "-",
                               sum(r["speech_s"] == 0 for r in chosen)])
-    return table(["set", "SNR dB", "variant", "recall", "false alarm", "speech cut off (mean)",
+    return table(["set", SNR_DB, "variant", "recall", "false alarm", "speech cut off (mean)",
                   "speech cut off (max)", "rejected (<3 s)", "no speech at all"], lines)
 
 
@@ -257,26 +269,30 @@ def summary(rows: list[dict]) -> None:
         writer = csv.writer(file, lineterminator="\n")
         writer.writerow(["set", "snr_db", "variant", "stage", "measure", "speakers", "mean", "median"])
         for set_ in ("A", "B"):
-            for level in rules.LEVELS[set_]:
-                for variant in filters.VARIANTS:
-                    for stage in ("pipeline", "filter"):
-                        for measure in MEASURES:
-                            v = list(rules.speaker_means(rows, set_, level, variant, measure, stage).values())
-                            if v:
-                                writer.writerow([set_, level, variant, stage, measure, len(v),
-                                                 f"{np.mean(v):.4f}", f"{np.median(v):.4f}"])
+            for level, variant, stage, measure in itertools.product(
+                    rules.LEVELS[set_], filters.VARIANTS, ("pipeline", "filter"), MEASURES):
+                v = list(rules.speaker_means(rows, set_, level, variant, measure, stage).values())
+                if v:
+                    writer.writerow([set_, level, variant, stage, measure, len(v),
+                                     f"{np.mean(v):.4f}", f"{np.median(v):.4f}"])
 
 
-def listen(clips: list, manifest: list[dict]) -> None:
-    """Before/after examples: 2 healthy and 4 disordered speakers (4 different pathologies)."""
-    import wave
-
+def examples(clips: list) -> list:
+    """2 healthy and 4 disordered speakers (4 different pathologies)."""
     chosen = [c for c in clips if c.set == "A"][:2]
     groups = set()
     for clip in (c for c in clips if c.set == "B"):
         if clip.group not in groups and len(groups) < 4:
             groups.add(clip.group)
             chosen.append(clip)
+    return chosen
+
+
+def listen(clips: list, manifest: list[dict]) -> None:
+    """Before/after examples: 2 healthy and 4 disordered speakers (4 different pathologies)."""
+    import wave
+
+    chosen = examples(clips)
     LISTEN.mkdir(parents=True, exist_ok=True)
     for old in LISTEN.glob("*__*.wav"):  # only files that this function wrote before
         old.unlink()
