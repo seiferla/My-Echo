@@ -288,6 +288,30 @@ def _speech_dbfs(audio: np.ndarray, mask: np.ndarray) -> float:
     return float(10 * np.log10(max(np.mean(np.square(audio[mask])), 1e-12)))
 
 
+def _denoise_parts(
+    parts: list[tuple[np.ndarray, np.ndarray]],
+) -> tuple[list[tuple[np.ndarray, np.ndarray]], bool, float]:
+    """Removes noise from the (audio, speech mask) parts, if it is switched on and keeps the speech level.
+
+    Returns the parts, whether they were filtered, and the seconds it took.
+    """
+    if os.environ.get("VOICE_DENOISE", "on").lower() == "off":
+        return parts, False, 0.0
+    denoised = False
+    start = time.monotonic()
+    filtered = _denoise([result for result, _ in parts])
+    if filtered is not None:
+        if all(
+            _speech_dbfs(new, mask) >= _speech_dbfs(old, mask) - MAX_SPEECH_DROP_DB
+            for new, (old, mask) in zip(filtered, parts)
+        ):
+            parts = [(new, mask) for new, (_, mask) in zip(filtered, parts)]
+            denoised = True
+        else:
+            logger.warning("noise removal discarded: the speech got too quiet")
+    return parts, denoised, time.monotonic() - start
+
+
 def _prepare(files: list[bytes]) -> PreparedSample:
     limit = int(MAX_SECONDS * SAMPLE_RATE)
     source_samples = 0
@@ -315,20 +339,7 @@ def _prepare(files: list[bytes]) -> PreparedSample:
         raise SampleError("too_little_speech")
 
     # Only here, on at most 25 s: detection, trimming and snr_db use the unfiltered audio.
-    denoised, denoise_seconds = False, 0.0
-    if os.environ.get("VOICE_DENOISE", "on").lower() != "off":
-        start = time.monotonic()
-        filtered = _denoise([result for result, _ in parts])
-        if filtered is not None:
-            if all(
-                _speech_dbfs(new, mask) >= _speech_dbfs(old, mask) - MAX_SPEECH_DROP_DB
-                for new, (old, mask) in zip(filtered, parts)
-            ):
-                parts = [(new, mask) for new, (_, mask) in zip(filtered, parts)]
-                denoised = True
-            else:
-                logger.warning("noise removal discarded: the speech got too quiet")
-        denoise_seconds = time.monotonic() - start
+    parts, denoised, denoise_seconds = _denoise_parts(parts)
 
     # Recordings have different levels, so every file gets its own constant gain.
     # The gain also keeps the peak of every part, and so of the sample, at or below PEAK_LIMIT_DBFS.
