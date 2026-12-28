@@ -119,6 +119,13 @@ class TestDockerfile(unittest.TestCase):
         self.assertIn("audio_decode.py", needed)
         self.assertEqual(needed - self.copied, set(), "modules missing in the Dockerfile COPY line")
 
+    def test_every_download_has_a_checksum(self):
+        lines = (BACKEND / "Dockerfile").read_text().splitlines()
+        downloads = [l for l in lines if l.startswith("ADD ") and "https://" in l]
+        self.assertTrue(downloads)
+        for line in downloads:
+            self.assertRegex(line, r"--checksum=sha256:[0-9a-f]{64}\s")
+
     def test_tests_are_not_copied_into_the_image(self):
         self.assertFalse([f for f in self.copied if f.startswith("test")])
 

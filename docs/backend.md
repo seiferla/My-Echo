@@ -25,7 +25,7 @@ All endpoints except `/health` need a Supabase login token (`Authorization: Bear
 | `POST`   | `/stats/tts`    | Saves the TTS statistics per day                       |
 | `GET`    | `/usage`        | Characters and plays of the current month (UTC) and the monthly quota |
 | `GET`    | `/voice`        | Returns the cloned voice of the user, if any           |
-| `POST`   | `/voice`        | Clones a voice from 1 to 5 audio files (multipart field `file`, joined to one sample of at most 25 s; converted, trimmed and levelled first, [ADR 0004](adr/0004-voice-sample-preparation.md)) |
+| `POST`   | `/voice`        | Clones a voice from 1 to 5 audio files (multipart field `file`, joined to one sample of at most 25 s; converted, trimmed, mildly denoised and levelled first, [ADR 0004](adr/0004-voice-sample-preparation.md)) |
 | `DELETE` | `/voice`        | Deletes the cloned voice                               |
 | `DELETE` | `/account`      | Deletes the account with all its data and its voice    |
 | `GET`    | `/metrics`      | Prometheus metrics. Needs `METRICS_TOKEN`; closed if it is empty |
@@ -50,6 +50,7 @@ All variables with comments are in [`backend/.env.example`](../backend/.env.exam
 | `TTS_QUOTA_CHARS_PER_MONTH` | `300000`               | Characters per user and month (UTC). `0` = no limit |
 | `METRICS_TOKEN`             | —                      | Token for `/metrics`. Empty = closed         |
 | `CORS_ORIGINS`              | —                      | Extra browser origins (only for a web version) |
+| `VOICE_DENOISE`             | `on`                   | Mild noise removal for voice samples. `off` disables it. The `deep-filter` program is part of the Docker image; without it (local runs) samples stay unfiltered |
 
 ## Run Locally
 

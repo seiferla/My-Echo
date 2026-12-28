@@ -23,9 +23,10 @@ A user can upload 1 to 5 audio files for one voice (10 MB each, 25 MB together).
 2. Speech is found by level: the threshold lies between the 10th percentile (noise) and the 99th (speech). A signal that varies less than 6 dB, like hiss, has no speech.
 3. Silence at the edges is trimmed and long pauses are shortened to 0.6 s.
 4. The result is at most 25 s. Every file gets an equal share; what a short file does not use goes to the others. A longer file is cut in the middle of the last pause (100 ms or more) in the last 40 % of its share, else at the end of its share (one file: between 15 s and 25 s).
-5. One constant gain per file sets its speech to about -20 dBFS (peak at most -1.5 dBFS), because recordings have different levels.
-6. The files are joined in the chosen order, with a 10 ms fade at the joints. The result needs at least 3 s of speech. A file without any speech is left out.
-7. Mistral gets a WAV file named `sample.wav`. The user's filenames are not sent.
+5. Mild noise removal with DeepFilterNet3 (`deep-filter` 0.5.6, at most 12 dB), see [ADR 0005](0005-noise-removal-deepfilternet.md). Detection, trimming and the `snr_db` value use the unfiltered audio.
+6. One constant gain per file sets its speech to about -20 dBFS (peak at most -1.5 dBFS), because recordings have different levels.
+7. The files are joined in the chosen order, with a 10 ms fade at the joints. The result needs at least 3 s of speech. A file without any speech is left out.
+8. Mistral gets a WAV file named `sample.wav`. The user's filenames are not sent.
 
 A bad sample (also one that crashes the decoder) gives HTTP 422 with a German message (with several files it names the number of the unreadable one), a server fault gives 503. In both cases the old voice stays. One request is prepared at a time, so speech streaming keeps its CPU.
 
@@ -36,7 +37,6 @@ A bad sample (also one that crashes the decoder) gives HTTP 422 with a German me
 
 ## Rejected
 
-- **Noise removal by default:** papers report lower speaker similarity after enhancing the prompt audio (for example https://arxiv.org/html/2406.05699v1). It needs a benchmark with our voices first.
 - **Compressor or `loudnorm` in dynamic mode:** they change the level inside words and so change the voice.
 - **Hosted audio services:** the samples are health data and must not go to another company.
 - **Storing the audio:** not needed. We keep only the `voice_id`.
@@ -46,7 +46,7 @@ A bad sample (also one that crashes the decoder) gives HTTP 422 with a German me
 ## Consequences
 
 - PyAV and numpy are new dependencies. PyAV brings its own FFmpeg libraries: the CVE scan of Debian packages does not see them, so we must keep PyAV up to date.
-- The raw upload is on disk for a moment (temp file, deleted after decoding).
+- The raw upload is on disk for a moment (temp file, deleted after decoding), and so is the trimmed audio for the noise filter.
 - Several files are decoded one after the other, so the upload takes longer.
 - The thresholds (speech detection, pause length, level) are **not validated on real disordered voices yet**. Very weak or breathy speech near the noise level can be cut or rejected.
 - Speech detection works on levels only: changing noise (traffic, a TV) counts as speech, and a very noisy recording (below about 3 dB signal-to-noise in a synthetic test) is rejected.
