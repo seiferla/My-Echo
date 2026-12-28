@@ -140,7 +140,7 @@ export default function VoiceScreen() {
                                 <Text style={styles.cardSubtitle}>
                                     Lade Audiodateien mit deiner Stimme hoch, um sie für die
                                     Sprachausgabe zu verwenden. Andernfalls wird die Standardstimme genutzt.
-                                    Ideal sind 10 bis 25 Sekunden Sprache in einem ruhigen Raum.
+                                    Ideal sind 10 bis 25 Sekunden Sprache.
                                 </Text>
                             </View>
                         )}
