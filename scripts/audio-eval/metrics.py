@@ -123,7 +123,7 @@ class Recogniser:
 def normalise(text: str) -> str:
     """Lower case, no punctuation, single spaces. Umlauts stay, "ß" becomes "ss"."""
     text = unicodedata.normalize("NFC", text).casefold()
-    return " ".join(re.sub(r"[^\w\s]|_", " ", text).split())
+    return " ".join(re.sub(r"[\W_]", " ", text).split())
 
 
 def edit_distance(a, b) -> int:

@@ -46,6 +46,17 @@ NOISY = [("A", 10, "sim_other"), ("A", 5, "sim_other"), ("B", 10, "sim_same")]
 LEVELS = {"A": ["clean", 20, 10, 5], "B": ["clean", 20, 10]}
 
 
+def word_checks(rows: list[dict], variant: str, stage: str) -> list[tuple[str, bool]]:
+    """The checks of rule 3: the word or character error rate on every level."""
+    checks = []
+    for set_, levels in LEVELS.items():
+        for level in levels:
+            d = paired(rows, set_, level, variant, "error", stage)
+            name = "WER" if set_ == "A" else "CER"
+            checks.append((f"{set_} {level}: {name} {d['mean']:+.1f} points (<= +2.0)", d["mean"] <= 2.0))
+    return checks
+
+
 def decide(rows: list[dict], variant: str, stage: str = STAGE) -> dict:
     """Returns for rule 1-3: passed (bool) and the checks with their numbers."""
     checks = {1: [], 2: [], 3: []}
@@ -60,11 +71,7 @@ def decide(rows: list[dict], variant: str, stage: str = STAGE) -> dict:
         checks[2].append((f"{set_} {level} dB: {measure} {d['mean']:+.3f} [{d['low']:+.3f}, {d['high']:+.3f}] "
                           "(>= +0.020, interval above 0)", d["mean"] >= 0.02 and d["low"] > 0))
     if stage == "pipeline":  # words are only recognised after the pipeline
-        for set_, levels in LEVELS.items():
-            for level in levels:
-                d = paired(rows, set_, level, variant, "error", stage)
-                name = "WER" if set_ == "A" else "CER"
-                checks[3].append((f"{set_} {level}: {name} {d['mean']:+.1f} points (<= +2.0)", d["mean"] <= 2.0))
+        checks[3] = word_checks(rows, variant, stage)
     return {rule: (all(ok for _, ok in items) if items else None, items) for rule, items in checks.items()}
 
 

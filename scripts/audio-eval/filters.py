@@ -156,7 +156,7 @@ def pipeline(audio: np.ndarray):
     Returns (samples, PreparedSample), or (None, None) if no speech at all was found. The 3 s
     minimum is switched off here, so short sentences can be scored; callers check speech_seconds.
     """
-    with patch.object(audio_prep, "decode", lambda _: audio), \
+    with patch.object(audio_prep, "decode", return_value=audio), \
             patch.object(audio_prep, "MIN_SPEECH_SECONDS", 0.001):
         try:
             sample = audio_prep._prepare([b""])
