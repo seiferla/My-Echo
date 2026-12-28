@@ -559,8 +559,10 @@ class TestSeveralFiles(unittest.TestCase):
         self.assertEqual((sample.files, sample.source_seconds), (3, 15))
 
     def test_only_files_without_speech(self):
+        files = [write_wav(silence(5))] * 2
+
         with self.assertRaises(audio_prep.SampleError) as caught:
-            audio_prep.prepare_sync([write_wav(silence(5))] * 2)
+            audio_prep.prepare_sync(files)
 
         self.assertEqual(caught.exception.code, "too_little_speech")
 
