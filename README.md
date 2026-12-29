@@ -79,7 +79,7 @@ Every person has their own account with their own chats, phrases, settings and �
 
 The app talks only to the backend and to Supabase Auth. The backend holds the Mistral key, checks the login, and stores data in Supabase Postgres. The full diagrams are in [`docs/architecture.md`](docs/architecture.md); the reasons for the main choices are in [`docs/adr/`](docs/adr/).
 
-1. The user logs in with e-mail and password (Supabase Auth). Accounts are created by hand by the person who runs the service.
+1. The user logs in with a 6-digit code sent by e-mail, or with a password (Supabase Auth). Accounts are created by hand by the person who runs the service.
 2. In **Schnell** mode (default), finished sentences are already synthesized while the user types; in **Eco** mode, synthesis starts only on send
 3. User taps Send → the first sentence starts playing; the remaining sentences are prepared while it plays
 4. The app checks the on-device audio cache of this account → a cache hit plays instantly from a local file
@@ -145,7 +145,7 @@ My-Echo/
 
 ### Features
 
-- **Accounts** — login with e-mail and password; chats, phrases, settings, audio cache and voice belong to the account
+- **Accounts** — login with an e-mail code or a password; chats, phrases, settings, audio cache and voice belong to the account
 - **Your own voice** — clone your voice from an audio sample; messages are spoken with it via Mistral Voxtral. The voice is deleted with the account
 - **Fast start** — *Schnell* mode prepares speech while you type; *Eco* mode prepares it only on send and uses fewer requests
 - **Sentence-by-sentence streaming** — playback starts with the first sentence, with no audible gap to the next one

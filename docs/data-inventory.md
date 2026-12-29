@@ -7,6 +7,7 @@ deletes the user in Supabase Auth; all rows follow through `ON DELETE CASCADE` (
 | Data | Where it is stored | Purpose | How long / how it is deleted | Who processes it |
 |---|---|---|---|---|
 | Account: email, password hash, user ID | Supabase Auth, Ireland (`eu-west-1`) | Login | Until account deletion | Supabase |
+| Login code by e-mail: e-mail address, 6-digit code | Supabase Auth, mail (SMTP) provider, user's mailbox | Login without a password | Code valid 10 minutes, one use. Retention of mail logs depends on the provider | Supabase, mail provider **[not chosen yet]** |
 | Session tokens (access + refresh token) | Phone, SecureStore (split into chunks) | Stay signed in | Removed at logout. Access token valid 1 h, see [ADR 0002](adr/0002-supabase-auth-and-database.md) | – |
 | Chats and messages (text) | Supabase Postgres, Ireland, table `chats`, `messages` | History on every device | Until the user deletes the chat, or account deletion | Supabase |
 | Chats and messages (text), local copy | Phone, file per account (`chats.<user_id>.json`) | Offline use, fast start | Stays after logout. Removed only by uninstalling the app | – |
@@ -20,6 +21,8 @@ deletes the user in Supabase Auth; all rows follow through `ON DELETE CASCADE` (
 | Voice sample (1 to 5 uploaded audio files) and voice model (G3) | Mistral (voice clone, `POST /v1/audio/voices`) and Supabase Postgres (`user_voices`, only the `voice_id`, no audio) | Own voice per user | The backend prepares the sample first (two short-lived temp files on our server, for the decoder and for the noise filter, deleted right away; the audio is not stored or logged) and sends only the trimmed (and mildly denoised) WAV to Mistral. Deleted by "Stimme löschen" in the app, or by account deletion ("Konto löschen" → `DELETE /account`, which deletes the Mistral voice and the Supabase user). Mistral keeps the sample per `retention_notice` (1 day) | Mistral, Supabase |
 
 ## Open points
+
+- **Mail (SMTP) provider:** not chosen yet. Choose one (EU if possible), sign a data processing agreement, and replace the placeholder here and in both privacy files.
 
 - **Mistral:** no data processing agreement found, location of processing unknown. Ask Mistral before real users start.
 - **Local data on the phone** stays after logout by design (phrases and statistics would otherwise be lost). A "delete data on this device" option does not exist yet.

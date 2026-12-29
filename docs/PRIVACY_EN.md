@@ -1,6 +1,6 @@
 # Privacy Policy — myEcho
 
-**Last updated:** 26 October 2026
+**Last updated:** 29 December 2026
 
 myEcho is an assistive communication app. You type text, and the app speaks it
 out loud. This page explains, in plain words, what happens with your data.
@@ -35,6 +35,9 @@ and no tracking**. We handle:
 - **Account data** — your e-mail address and your password. The password is
   stored only as a hash, never in plain text. We create the accounts; there is
   no public sign-up.
+- **Sign-in by e-mail code** — instead of the password you can sign in with a
+  6-digit code. We send an e-mail with the code to your address. The code is
+  valid for a short time (10 minutes) and only once.
 - **Sign-in session** — after you sign in, the app keeps a session token in the
   secure storage of your operating system, so you stay signed in. It is removed
   when you sign out.
@@ -81,6 +84,10 @@ app does not read the database directly: every access goes through our own
 backend, which only returns the data of the signed-in account. The backend
 runs on a virtual server of the hosting provider **Hetzner**. Supabase and
 Hetzner process the data on our behalf.
+
+The e-mail with the sign-in code is sent by the e-mail provider
+**[name of the SMTP provider, not chosen yet]** on our behalf. It receives your
+e-mail address and the content of the e-mail (the code).
 <!--
   HINWEIS (nicht veroeffentlichen): Standort des Hetzner-Servers hier eintragen
   (EU), sobald G4 steht. Auftragsverarbeitungsvertraege mit Supabase und
@@ -132,8 +139,8 @@ given by using the app (Art. 9(2)(a) GDPR).
 ## 5. Sharing with others
 
 We share data **only** with the service providers named in 3b and 3c: Supabase
-(sign-in and database), Hetzner (the server our backend runs on) and Mistral AI
-(speech), and only as far as it is needed for the app to work. We do **not
+(sign-in and database), Hetzner (the server our backend runs on), Mistral AI
+(speech) and the e-mail provider for the sign-in code, and only as far as it is needed for the app to work. We do **not
 sell** data and we do **not use it for advertising**.
 
 ---

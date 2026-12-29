@@ -45,7 +45,7 @@ flowchart TB
     ui --> local
     ui --> acache
     ui -.->|"cloud unreachable"| speech
-    login <-->|"email + password / JWT"| sauth
+    login <-->|"email code or password / JWT"| sauth
     ui -->|"Bearer JWT"| verify
     verify --> api
     verify --> tts
@@ -72,8 +72,8 @@ sequenceDiagram
     participant API as FastAPI backend
     participant DB as Postgres (Supabase)
 
-    U->>App: email + password
-    App->>SA: signInWithPassword
+    U->>App: email, then the code from the mail (or a password)
+    App->>SA: signInWithOtp + verifyOtp (or signInWithPassword)
     SA-->>App: access token (JWT, about 1 h) + refresh token
     App->>API: GET /chats, Authorization: Bearer JWT
     Note over API,SA: first request only: fetch public keys (JWKS), then cached
