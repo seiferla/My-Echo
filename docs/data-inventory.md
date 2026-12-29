@@ -22,7 +22,6 @@ deletes the user in Supabase Auth; all rows follow through `ON DELETE CASCADE` (
 
 ## Open points
 
-- **Mail (SMTP) provider:** Gmail (free account), so there is no data processing agreement with Google. Fine for a few test users; before real users, switch to a provider with such an agreement (EU if possible) and update both privacy files.
 
 - **Mistral:** no data processing agreement found, location of processing unknown. Ask Mistral before real users start.
 - **Local data on the phone** stays after logout by design (phrases and statistics would otherwise be lost). A "delete data on this device" option does not exist yet.
