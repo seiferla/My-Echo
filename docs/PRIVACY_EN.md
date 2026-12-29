@@ -85,9 +85,12 @@ backend, which only returns the data of the signed-in account. The backend
 runs on a virtual server of the hosting provider **Hetzner**. Supabase and
 Hetzner process the data on our behalf.
 
-The e-mail with the sign-in code is sent by the e-mail provider
-**[name of the SMTP provider, not chosen yet]** on our behalf. It receives your
-e-mail address and the content of the e-mail (the code).
+The e-mail with the sign-in code is sent through **Gmail**, a service of
+**Google** (Google Ireland Limited). Google receives your e-mail address and
+the content of the e-mail (the code). There is no data processing agreement
+for this: Google processes the data under its
+[own privacy policy](https://policies.google.com/privacy), also outside the
+EU, for example in the USA.
 <!--
   HINWEIS (nicht veroeffentlichen): Standort des Hetzner-Servers hier eintragen
   (EU), sobald G4 steht. Auftragsverarbeitungsvertraege mit Supabase und

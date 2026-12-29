@@ -7,7 +7,7 @@ deletes the user in Supabase Auth; all rows follow through `ON DELETE CASCADE` (
 | Data | Where it is stored | Purpose | How long / how it is deleted | Who processes it |
 |---|---|---|---|---|
 | Account: email, password hash, user ID | Supabase Auth, Ireland (`eu-west-1`) | Login | Until account deletion | Supabase |
-| Login code by e-mail: e-mail address, 6-digit code | Supabase Auth, mail (SMTP) provider, user's mailbox | Login without a password | Code valid 10 minutes, one use. Retention of mail logs depends on the provider | Supabase, mail provider **[not chosen yet]** |
+| Login code by e-mail: e-mail address, 6-digit code | Supabase Auth, Gmail (SMTP), user's mailbox | Login without a password | Code valid 10 minutes, one use. Retention of mail logs depends on the provider | Supabase, Google |
 | Session tokens (access + refresh token) | Phone, SecureStore (split into chunks) | Stay signed in | Removed at logout. Access token valid 1 h, see [ADR 0002](adr/0002-supabase-auth-and-database.md) | – |
 | Chats and messages (text) | Supabase Postgres, Ireland, table `chats`, `messages` | History on every device | Until the user deletes the chat, or account deletion | Supabase |
 | Chats and messages (text), local copy | Phone, file per account (`chats.<user_id>.json`) | Offline use, fast start | Stays after logout. Removed only by uninstalling the app | – |
@@ -22,7 +22,6 @@ deletes the user in Supabase Auth; all rows follow through `ON DELETE CASCADE` (
 
 ## Open points
 
-- **Mail (SMTP) provider:** not chosen yet. Choose one (EU if possible), sign a data processing agreement, and replace the placeholder here and in both privacy files.
 
 - **Mistral:** no data processing agreement found, location of processing unknown. Ask Mistral before real users start.
 - **Local data on the phone** stays after logout by design (phrases and statistics would otherwise be lost). A "delete data on this device" option does not exist yet.
