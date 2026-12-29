@@ -1,6 +1,6 @@
 # Datenschutzerklärung — myEcho
 
-**Stand:** 26.10.2026
+**Stand:** 29.12.2026
 
 myEcho ist eine assistive Kommunikations-App. Du tippst Text, und die App gibt
 ihn als Sprache aus. Diese Erklärung beschreibt, welche Daten dabei verarbeitet
@@ -50,6 +50,9 @@ myEcho verlangt ein **Benutzerkonto** (E-Mail-Adresse und Passwort) und enthält
 - **Kontodaten:** deine E-Mail-Adresse und dein Passwort. Das Passwort wird nur
   als Hash gespeichert, nie im Klartext. Die Konten legt der Verantwortliche an;
   eine öffentliche Registrierung gibt es nicht.
+- **Anmeldung per E-Mail-Code:** Du kannst dich statt mit dem Passwort auch mit
+  einem 6-stelligen Code anmelden. Dafür wird eine E-Mail mit dem Code an deine
+  Adresse geschickt. Der Code gilt nur kurz (10 Minuten) und nur einmal.
 - **Anmelde-Sitzung:** Nach der Anmeldung speichert die App ein Sitzungs-Token
   im geschützten Speicher des Betriebssystems, damit du angemeldet bleibst.
   Beim Abmelden wird es entfernt.
@@ -98,6 +101,10 @@ zu: Jeder Zugriff läuft über das Backend des Verantwortlichen, das nur die Dat
 des angemeldeten Kontos liefert. Das Backend läuft auf einem virtuellen Server
 des Hosting-Anbieters **Hetzner**. Supabase und Hetzner verarbeiten die Daten
 im Auftrag des Verantwortlichen.
+
+Die E-Mail mit dem Anmeldecode versendet der E-Mail-Dienstleister
+**[Name des SMTP-Anbieters, noch offen]** im Auftrag des Verantwortlichen. Er
+erhält dafür deine E-Mail-Adresse und den Inhalt der E-Mail (den Code).
 <!--
   HINWEIS (nicht veroeffentlichen): Standort des Hetzner-Servers hier eintragen
   (EU), sobald G4 steht. Auftragsverarbeitungsvertraege mit Supabase und
@@ -152,8 +159,8 @@ ausdrücklichen Einwilligung durch die Nutzung der App (Art. 9 Abs. 2 lit. a DSG
 ## 5. Weitergabe an Dritte
 
 Eine Weitergabe erfolgt **ausschließlich** an die unter 3b und 3c genannten
-Dienstleister: Supabase (Anmeldung und Datenbank), Hetzner (Server des Backends)
-und Mistral AI (Sprachausgabe), soweit dies für die Funktion der App
+Dienstleister: Supabase (Anmeldung und Datenbank), Hetzner (Server des Backends),
+Mistral AI (Sprachausgabe) und den E-Mail-Dienstleister für den Anmeldecode, soweit dies für die Funktion der App
 erforderlich ist. Es findet **kein Verkauf** von Daten und **keine Nutzung für
 Werbung** statt.
 

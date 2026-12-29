@@ -21,6 +21,8 @@ const mockAuth = {
     }),
     signInWithPassword: jest.fn<(creds: any) => Promise<any>>(),
     signOut: jest.fn<(opts?: any) => Promise<any>>(),
+    signInWithOtp: jest.fn<(params: any) => Promise<any>>(),
+    verifyOtp: jest.fn<(params: any) => Promise<any>>(),
 };
 
 // A getter, so a test can switch "supabase" to null (= not configured).
@@ -91,6 +93,8 @@ beforeEach(() => {
     mockAuth.getSession.mockResolvedValue({ data: { session: null } });
     mockAuth.signInWithPassword.mockResolvedValue({ error: null });
     mockAuth.signOut.mockResolvedValue({ error: null });
+    mockAuth.signInWithOtp.mockResolvedValue({ error: null });
+    mockAuth.verifyOtp.mockResolvedValue({ error: null });
     mockDeleteAccountRequest.mockResolvedValue(undefined);
     warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
     errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
@@ -124,6 +128,16 @@ describe('without Supabase configuration', () => {
         expect(mockAuth.signInWithPassword).not.toHaveBeenCalled();
     });
 
+    it('requestCode and verifyCode return the "nicht eingerichtet" message', async () => {
+        const { result } = await renderReady();
+        const expected = 'Login ist nicht eingerichtet (Supabase-Konfiguration fehlt).';
+
+        expect(await result.current.requestCode('a@b.de')).toBe(expected);
+        expect(await result.current.verifyCode('a@b.de', '123456')).toBe(expected);
+        expect(mockAuth.signInWithOtp).not.toHaveBeenCalled();
+        expect(mockAuth.verifyOtp).not.toHaveBeenCalled();
+    });
+
     it('deleteAccount returns the "nicht eingerichtet" message and sends no request', async () => {
         const { result } = await renderReady();
 
@@ -151,6 +165,8 @@ describe('useAuth without a provider', () => {
         expect(result.current.isLoading).toBe(true);
         expect(await result.current.signIn('a@b.de', 'pw')).toBe('Anmeldung nicht verfügbar.');
         expect(await result.current.deleteAccount()).toBe('Konto-Löschung nicht verfügbar.');
+        expect(await result.current.requestCode('a@b.de')).toBe('Anmeldung nicht verfügbar.');
+        expect(await result.current.verifyCode('a@b.de', '123456')).toBe('Anmeldung nicht verfügbar.');
         await expect(result.current.signOut()).resolves.toBeUndefined();
     });
 });
@@ -282,6 +298,102 @@ describe('signIn', () => {
         expect(warnSpy).toHaveBeenCalled();
         expect(allConsoleText()).not.toContain('secret@mail.de');
         expect(allConsoleText()).not.toContain('topsecret-pw');
+    });
+});
+
+const OFFLINE = 'Keine Verbindung. Bitte Internet prüfen und erneut versuchen.';
+const RATE_LIMIT = 'Zu viele Versuche. Bitte kurz warten.';
+
+describe('requestCode', () => {
+    const SEND_FAILED = 'Code konnte nicht gesendet werden. Bitte später erneut versuchen.';
+
+    it('sends the trimmed email and never creates a user', async () => {
+        const { result } = await renderReady();
+
+        const message = await result.current.requestCode('  a@b.de \n');
+
+        expect(message).toBeNull();
+        expect(mockAuth.signInWithOtp).toHaveBeenCalledWith({
+            email: 'a@b.de',
+            options: { shouldCreateUser: false },
+        });
+    });
+
+    it.each(['otp_disabled', 'signup_disabled', 'over_email_send_rate_limit'])(
+        'returns null for "%s", so nobody learns if an account exists',
+        async (code) => {
+            mockAuth.signInWithOtp.mockResolvedValue({ error: new AuthApiError('boom', 422, code as any) });
+            const { result } = await renderReady();
+
+            expect(await result.current.requestCode('a@b.de')).toBeNull();
+        },
+    );
+
+    it.each([
+        ['rate limit', new AuthApiError('boom', 429, 'over_request_rate_limit' as any), RATE_LIMIT],
+        ['offline', new AuthRetryableFetchError('offline', 0), OFFLINE],
+        ['other error', new AuthApiError('boom', 500, 'something_else' as any), SEND_FAILED],
+    ])('maps %s to a German message', async (_name, error, expected) => {
+        mockAuth.signInWithOtp.mockResolvedValue({ error });
+        const { result } = await renderReady();
+
+        expect(await result.current.requestCode('a@b.de')).toBe(expected);
+    });
+
+    it.each(['otp_disabled', 'something_else'])('never logs the email (%s)', async (code) => {
+        mockAuth.signInWithOtp.mockResolvedValue({
+            error: new AuthApiError('failed for secret@mail.de', 422, code as any),
+        });
+        const { result } = await renderReady();
+
+        await result.current.requestCode('secret@mail.de');
+
+        expect(warnSpy).toHaveBeenCalled();
+        expect(allConsoleText()).not.toContain('secret@mail.de');
+    });
+});
+
+describe('verifyCode', () => {
+    it('sends the trimmed email and only the digits of the code', async () => {
+        const { result } = await renderReady();
+
+        const message = await result.current.verifyCode(' a@b.de ', ' 123 456\n');
+
+        expect(message).toBeNull();
+        expect(mockAuth.verifyOtp).toHaveBeenCalledWith({ email: 'a@b.de', token: '123456', type: 'email' });
+    });
+
+    it.each([
+        [
+            'wrong or expired code',
+            new AuthApiError('boom', 403, 'otp_expired' as any),
+            'Code ist falsch oder abgelaufen. Bitte prüfen oder neuen Code anfordern.',
+        ],
+        ['rate limit', new AuthApiError('boom', 429, 'over_request_rate_limit' as any), RATE_LIMIT],
+        ['offline', new AuthRetryableFetchError('offline', 0), OFFLINE],
+        [
+            'other error',
+            new AuthApiError('boom', 500, 'something_else' as any),
+            'Anmeldung fehlgeschlagen. Bitte erneut versuchen.',
+        ],
+    ])('maps %s to a German message', async (_name, error, expected) => {
+        mockAuth.verifyOtp.mockResolvedValue({ error });
+        const { result } = await renderReady();
+
+        expect(await result.current.verifyCode('a@b.de', '123456')).toBe(expected);
+    });
+
+    it('never logs the email or the code', async () => {
+        mockAuth.verifyOtp.mockResolvedValue({
+            error: new AuthApiError('bad 987654 for secret@mail.de', 403, 'otp_expired' as any),
+        });
+        const { result } = await renderReady();
+
+        await result.current.verifyCode('secret@mail.de', '987654');
+
+        expect(warnSpy).toHaveBeenCalled();
+        expect(allConsoleText()).not.toContain('secret@mail.de');
+        expect(allConsoleText()).not.toContain('987654');
     });
 });
 

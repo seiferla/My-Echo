@@ -16,6 +16,21 @@ App ──HTTPS──> Caddy (:443) ──> backend (:4444, not public) ──> 
 - Database > Advisors > Security: no "RLS disabled" warning.
 - Optional, after the backend works: Database > Network Restrictions -> only the server IP.
 
+### E-mail code login
+
+The app signs in with a 6-digit code by e-mail. Do these steps once in the dashboard
+(`supabase/config.toml` only covers the local setup):
+
+1. Set up **custom SMTP** (Authentication > Emails > SMTP settings). The built-in sender only mails
+   project team members and is heavily rate limited. Set up SPF and DKIM for your sender domain.
+2. Paste `supabase/templates/code.html` into the templates **Magic link or OTP** and **Confirm sign up**,
+   with the subject "Dein Anmeldecode für myEcho".
+3. Email provider **on**, OTP length **6**, OTP expiry **600 s**. Sign-ups stay **off**.
+4. New user: **Add user > Create new user** with **Auto confirm** on and a long random password
+   that you discard. Do **not** use **Invite**: unconfirmed users cannot get a code.
+5. Users who were invited but never confirmed: check that they have no data, then delete and
+   create them again. Deleting a user cascades to all of their data.
+
 ## 2. Once, DNS
 
 A record for your domain -> server IP. Check: `dig +short <domain>`.

@@ -13,6 +13,10 @@ interface AuthContextType {
     isLoading: boolean;
     /** Returns an error message for the user, or null on success. */
     signIn: (email: string, password: string) => Promise<string | null>;
+    /** Sends a 6-digit login code by e-mail. Returns an error message or null. */
+    requestCode: (email: string) => Promise<string | null>;
+    /** Signs in with the code from the e-mail. Returns an error message or null. */
+    verifyCode: (email: string, code: string) => Promise<string | null>;
     signOut: () => Promise<void>;
     /** Deletes the account (voice at Mistral + Supabase user). Returns an error message or null. */
     deleteAccount: () => Promise<string | null>;
@@ -22,9 +26,17 @@ const AuthContext = createContext<AuthContextType>({
     session: null,
     isLoading: true,
     signIn: () => Promise.resolve('Anmeldung nicht verfügbar.'),
+    requestCode: () => Promise.resolve('Anmeldung nicht verfügbar.'),
+    verifyCode: () => Promise.resolve('Anmeldung nicht verfügbar.'),
     signOut: async () => {},
     deleteAccount: () => Promise.resolve('Konto-Löschung nicht verfügbar.'),
 });
+
+// These errors depend on whether the account exists. Showing them would tell a stranger
+// which e-mail addresses have an account, so the app acts as if the code was sent.
+const SILENT_CODE_ERRORS = new Set(['otp_disabled', 'signup_disabled', 'over_email_send_rate_limit']);
+
+const NOT_CONFIGURED = 'Login ist nicht eingerichtet (Supabase-Konfiguration fehlt).';
 
 function toMessage(error: AuthError): string {
     if (isAuthRetryableFetchError(error)) {
@@ -73,7 +85,7 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
 
     const signIn = async (email: string, password: string): Promise<string | null> => {
         if (!supabase) {
-            return 'Login ist nicht eingerichtet (Supabase-Konfiguration fehlt).';
+            return NOT_CONFIGURED;
         }
         const { error } = await supabase.auth.signInWithPassword({
             email: email.trim(),
@@ -85,6 +97,37 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
             return toMessage(error);
         }
         return null;
+    };
+
+    const requestCode = async (email: string): Promise<string | null> => {
+        if (!supabase) return NOT_CONFIGURED;
+        const { error } = await supabase.auth.signInWithOtp({
+            email: email.trim(),
+            options: { shouldCreateUser: false },
+        });
+        if (!error) return null;
+        console.warn(`${TAG} Code request failed: code=${error.code ?? '?'} status=${error.status ?? '?'}`);
+        if (isAuthRetryableFetchError(error) || error.code === 'over_request_rate_limit') {
+            return toMessage(error);
+        }
+        if (error.code && SILENT_CODE_ERRORS.has(error.code)) return null;
+        return 'Code konnte nicht gesendet werden. Bitte später erneut versuchen.';
+    };
+
+    const verifyCode = async (email: string, code: string): Promise<string | null> => {
+        if (!supabase) return NOT_CONFIGURED;
+        // On success onAuthStateChange applies the session.
+        const { error } = await supabase.auth.verifyOtp({
+            email: email.trim(),
+            token: code.replace(/\D/g, ''),
+            type: 'email',
+        });
+        if (!error) return null;
+        console.warn(`${TAG} Code check failed: code=${error.code ?? '?'} status=${error.status ?? '?'}`);
+        if (error.code === 'otp_expired') {
+            return 'Code ist falsch oder abgelaufen. Bitte prüfen oder neuen Code anfordern.';
+        }
+        return toMessage(error);
     };
 
     const signOut = async () => {
@@ -113,7 +156,10 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
     };
 
     // The actions only use module-level supabase and stable state setters.
-    const value = useMemo(() => ({ session, isLoading, signIn, signOut, deleteAccount }), [session, isLoading]);
+    const value = useMemo(
+        () => ({ session, isLoading, signIn, requestCode, verifyCode, signOut, deleteAccount }),
+        [session, isLoading],
+    );
 
     return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

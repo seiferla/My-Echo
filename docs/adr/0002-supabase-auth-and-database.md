@@ -23,6 +23,7 @@ Not criteria: user limits (25,000 and 50,000 are far above 20 users) and "free".
 2. **Data:** Supabase managed Postgres. **All chat CRUD goes through the FastAPI backend** (option X). The app does not use the Supabase data API.
 3. **RLS:** enabled on every table, no public policies (deny by default). The backend filters by `user_id` in every query. A test fails if a table has RLS off.
 4. **Accounts:** public sign-ups off. The admin creates users with a password and a confirmed email. Passwords are reset by the admin. No SMTP is needed.
+   - **Update 2026-12-29:** the app now signs in with a 6-digit e-mail code by default; the password login stays. So a custom SMTP sender **is** needed (the built-in one only mails project team members). Sign-ups stay off and the admin still creates the users. Setup: [`deploy/README.md`](../../deploy/README.md).
 5. **Passkeys:** added after the first password login, as a time-boxed spike (2 days). Needs a development build, `react-native-passkeys`, and a domain with Digital Asset Links.
 6. **Hosting of the backend:** Hetzner VM, Docker Compose, Caddy, Terraform, own domain (HTTPS is required by release Android builds, and passkeys need the domain).
 7. **Load tests:** E1 (backend + Postgres container) as baseline, E2 (backend + Supabase Postgres) as real setup, in a separate Supabase test project. Tokens are issued before the test.
