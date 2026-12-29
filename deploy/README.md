@@ -26,8 +26,8 @@ The app signs in with a 6-digit code by e-mail. Do these steps once in the dashb
 2. Paste `supabase/templates/code.html` into the templates **Magic link or OTP** and **Confirm sign up**,
    with the subject "Dein Anmeldecode für myEcho".
 3. Email provider **on**, OTP length **6**, OTP expiry **600 s**. Sign-ups stay **off**.
-4. New user: **Add user > Create new user** with **Auto confirm** on and a long random password
-   that you discard. Do **not** use **Invite**: unconfirmed users cannot get a code.
+4. New user: run `./add-user.sh name@example.com` in `deploy/`. It creates a confirmed account
+   without a password. Do **not** use **Invite**: unconfirmed users cannot get a code.
 5. Users who were invited but never confirmed: check that they have no data, then delete and
    create them again. Deleting a user cascades to all of their data.
 
