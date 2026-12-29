@@ -78,7 +78,7 @@ Jede Person hat ein eigenes Konto mit eigenen Chats, Phrasen, Einstellungen und 
 
 Die App spricht nur mit dem Backend und mit Supabase Auth. Das Backend hält den Mistral-Schlüssel, prüft den Login und speichert Daten in Supabase Postgres. Die vollständigen Diagramme stehen in [`docs/architecture.md`](docs/architecture.md); die Gründe für die wichtigsten Entscheidungen in [`docs/adr/`](docs/adr/).
 
-1. Der Nutzer meldet sich mit einem 6-stelligen Code per E-Mail oder mit Passwort an (Supabase Auth). Konten legt die Person von Hand an, die den Dienst betreibt.
+1. Der Nutzer meldet sich mit E-Mail und Passwort an (Supabase Auth). Konten legt die Person von Hand an, die den Dienst betreibt.
 2. Im Modus **Schnell** (Standard) werden fertige Sätze schon während des Tippens synthetisiert; im Modus **Eco** erst beim Senden
 3. Der Nutzer drückt auf Senden → der erste Satz startet sofort; die restlichen Sätze werden während der Wiedergabe vorbereitet
 4. Die App prüft den Audio-Cache dieses Kontos auf dem Gerät → bei einem Treffer wird sofort aus der lokalen Datei abgespielt
@@ -144,7 +144,7 @@ My-Echo/
 
 ### Funktionen
 
-- **Konten** — Login mit E-Mail-Code oder Passwort; Chats, Phrasen, Einstellungen, Audio-Cache und Stimme gehören zum Konto
+- **Konten** — Login mit E-Mail und Passwort; Chats, Phrasen, Einstellungen, Audio-Cache und Stimme gehören zum Konto
 - **Die eigene Stimme** — klone deine Stimme aus einer Audioprobe; Nachrichten werden damit über Mistral Voxtral gesprochen. Die Stimme wird mit dem Konto gelöscht
 - **Schneller Start** — der Modus *Schnell* bereitet die Sprache schon beim Tippen vor; *Eco* erst beim Senden und mit weniger Anfragen
 - **Satzweises Streaming** — die Wiedergabe startet mit dem ersten Satz, ohne hörbare Pause zum nächsten
