@@ -102,9 +102,12 @@ des angemeldeten Kontos liefert. Das Backend läuft auf einem virtuellen Server
 des Hosting-Anbieters **Hetzner**. Supabase und Hetzner verarbeiten die Daten
 im Auftrag des Verantwortlichen.
 
-Die E-Mail mit dem Anmeldecode versendet der E-Mail-Dienstleister
-**[Name des SMTP-Anbieters, noch offen]** im Auftrag des Verantwortlichen. Er
-erhält dafür deine E-Mail-Adresse und den Inhalt der E-Mail (den Code).
+Die E-Mail mit dem Anmeldecode wird über **Gmail** versendet, einen Dienst von
+**Google** (Google Ireland Limited). Google erhält dafür deine E-Mail-Adresse
+und den Inhalt der E-Mail (den Code). Für diesen Versand besteht kein
+Auftragsverarbeitungsvertrag: Google verarbeitet die Daten nach seiner
+[eigenen Datenschutzerklärung](https://policies.google.com/privacy), auch
+außerhalb der EU, zum Beispiel in den USA.
 <!--
   HINWEIS (nicht veroeffentlichen): Standort des Hetzner-Servers hier eintragen
   (EU), sobald G4 steht. Auftragsverarbeitungsvertraege mit Supabase und
