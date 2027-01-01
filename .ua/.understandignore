@@ -1,0 +1,11 @@
+.claude/
+graphify-out/
+SESSION-HANDOFF*.md
+loadtest/results/
+play-store/
+scripts/prod-migration/work/
+*.env*
+*.png
+*.pdf
+*.html
+metrics_token*
