@@ -43,8 +43,8 @@ Raw data: `results/E1-20261219-165403/` (5/10/20), `results/E1-20261219-180313/`
 
 - **One isolation hit:** in the first 80-user run 2, one user had 19 messages stored and 20 saved (one message missing, no foreign data). It did not happen in the 3 re-runs. See "Escalated levels" below: the same pattern appears at 300+ users, and its cause is not confirmed yet. The raw data is in `results/E1-20261219-180313/u080-run2/`.
 - **One machine:** generator, backend and database share the Mac. The numbers are a first baseline. goals.md asks for a separate load generator VM for final numbers.
-- **E2 (Supabase Cloud, mock TTS) was run at 100, 250 and 500 users**, see below. It was not run at 5, 10 and 20 users, so there is no E2 − E1 difference at the same levels yet.
-- **Scaling efficiency (2 instances, goal ≥ 1.6) is not done.** It needs a tipping point first.
+- **E2 (Supabase Cloud, mock TTS) was run at 100, 250 and 500 users**, see below. The 5, 10 and 20 user runs with the E2 − E1 difference are in their own section below.
+- **Scaling efficiency (2 instances, goal ≥ 1.6) is not done.** It needs a tipping point first. One instance is enough far beyond the target of 20 users, so it is not planned.
 - `DB_POOL_MAX` (default 5) is written to `meta.json` for E2 and E3, not in the older E1 folders.
 - `run_baseline.py` always exits with 0. Read the printed lines or `summary.md`.
 
@@ -113,4 +113,22 @@ Date: 2026-12-20. Raw data: `results/E2-20261220-120023/` (100), `results/E2-202
 - **Database cost (rough):** 94 ms at 100 users here against 15 to 18 ms in E1 at 80 and 160 users. The levels differ and the home network is included.
 - **Hard limit found:** the Supabase session pooler on this plan allows **15 connections** (`EMAXCONNSESSION ... pool_size: 15`). A run with `DB_POOL_MAX = 20` aborted on this error and gave no valid numbers. `DB_POOL_MAX` times the number of backend instances must stay below 15.
 - **Auth rate limits:** password logins are limited per IP. For more than about 30 logins, raise "sign-ups and sign-ins", "token verifications" and "token refreshes" in the test project, set a login pause, and set the limits back afterwards.
+
+## E2 at the target levels: 5, 10 and 20 users, and E2 − E1
+
+Date: 2027-01-01. Raw data: `results/E2-20270101-164747/` (5 users, and one 10-user run), `results/E2-20270101-173549/` (10 and 20 users).
+
+**Setup.** Same as E2 above, but 60 s ramp-up + 300 s measurement like E1. Code: `main` at `9fa3a249`.
+
+| Users | Valid runs | p95 `/chats` E2 | p95 `/chats` E1 | E2 − E1 | p95 TTS overhead E2 | Errors (valid runs) | Isolation violations |
+|---|---|---|---|---|---|---|---|
+| 5 | 3 of 3 | 160 ms (140 to 200) | 18 ms | about +140 ms | 9 ms | 0 % | 0 |
+| 10 | 2 of 3 | 150 ms | 17 ms | about +130 ms | 9 ms | 0 % | 0 |
+| **20** | **3 of 3** | **140 ms** (140 to 150) | 16 ms | **about +125 ms** | 9 ms | 0 % | 0 |
+
+- **All limits at 20 users pass in E2:** p95 `/chats` < 300 ms, TTS overhead < 100 ms, errors < 1 %, 0 isolation violations.
+- **E2 − E1 is the cost of the cloud database including the network** from the Mac to Zurich, not of the database alone. It does not grow from 5 to 20 users.
+- **Connection resets:** once in each of the two series, asyncpg lost a connection (`ConnectionDoesNotExistError`) and one request got HTTP 500. The cause is not known (pooler or home network are guesses).
+- **One 10-user run is not counted.** It had 2 failed requests of 452 (0.44 %: the reset above and one TTS request without a response), and `summarize.py` drops a run when Locust exits with an error. With that run the median p95 is still 150 ms.
+- The first series was stopped after the first reset, so its second 10-user run is incomplete and not committed.
 
