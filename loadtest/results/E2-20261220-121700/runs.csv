@@ -1,0 +1,4 @@
+users,run,chats_p95_ms,tts_overhead_p95_ms,tts_first_audio_p95_ms,error_rate_pct,requests,throughput_rps,isolation_violations,isolation_details,backend_cpu_max_pct,backend_rss_max_mb,generator_cpu_max_pct,problems
+250,1,110.0,8.0,1501.0,0.0,6697.0,36.81221638392426,0,,26.2,111.8,14.1,
+250,2,130.0,8.0,1501.0,0.0,6697.0,36.79721425977533,0,,28.4,111.5,16.6,
+250,3,130.0,8.0,1502.0,0.0,6611.0,36.711066681047,0,,28.6,112.5,27.9,

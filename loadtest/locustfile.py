@@ -10,7 +10,9 @@ import os
 import random
 import time
 
-from locust import HttpUser, task
+from locust import HttpUser, task  # first: Locust patches ssl (gevent) before anything imports it
+
+import requests  # noqa: E402,I001
 
 _tokens: list | None = None
 SEED = int(os.getenv("LOADTEST_SEED", "42"))
@@ -72,6 +74,7 @@ class AppUser(HttpUser):
         self.chat_id = f"lt-{self.index:03d}"
         self.marker = f"LT{self.index:03d}-"
         self.messages: list[dict] = []
+        self.put_in_flight = False
         self.rounds = 0
         self.load_chats()
 
@@ -79,38 +82,48 @@ class AppUser(HttpUser):
         self.client.get("/chats", headers=self.auth, name="/chats GET")
 
     def save_chat(self, text: str):
-        self.messages.append({
+        message = {
             "id": f"{self.chat_id}-m{len(self.messages)}",
             "role": "user",
             "content": f"{self.marker}{len(self.messages):04d}: {text}",
             "via": "send",
-        })
+        }
+        messages = self.messages + [message]
         chat = {"id": self.chat_id, "title": f"Lasttest {self.index}", "timestamp": int(time.time() * 1000),
-                "pinned": False, "messages": self.messages}
+                "pinned": False, "messages": messages}
+        # If Locust kills this user inside the PUT, this stays True and the state file says so.
+        self.put_in_flight = True
         with self.client.put(f"/chats/{self.chat_id}", json=chat, headers=self.auth,
                              name="/chats PUT", catch_response=True) as r:
-            if r.status_code != 200:
-                self.messages.pop()  # not saved, so the isolation check must not expect it
+            if r.status_code == 200:
+                self.messages = messages  # counted only after the server confirmed it
+            else:
                 r.failure(f"HTTP {r.status_code}")
+        self.put_in_flight = False
 
     def speak(self, text: str):
         events = self.environment.events
         start = time.perf_counter()
         with self.client.get("/stream/tts", params={"text": text}, headers=self.auth, stream=True,
-                             name="/stream/tts [headers]", catch_response=True) as r:
+                             name="/stream/tts [headers]", catch_response=True, timeout=(10, 120)) as r:
             if r.status_code != 200:
-                r.failure(f"HTTP {r.status_code}")
+                r.failure(f"HTTP {r.status_code}")  # our own error
                 return
-            mock_delay = int(r.headers.get("X-TTS-Mock-First-Audio-Ms", "0"))
+            # Only the mock backend sends this header. Without it there is no overhead to report.
+            mock_delay = r.headers.get("X-TTS-Mock-First-Audio-Ms")
             first_ms = None
             size = 0
-            for chunk in r.iter_content(chunk_size=4096):
-                if first_ms is None:
-                    first_ms = (time.perf_counter() - start) * 1000
-                size += len(chunk)
+            try:
+                for chunk in r.iter_content(chunk_size=4096):
+                    if first_ms is None:
+                        first_ms = (time.perf_counter() - start) * 1000
+                    size += len(chunk)
+            except requests.exceptions.RequestException:
+                r.failure("upstream: stream broken")  # the headers were fine, then the audio failed (e.g. Mistral)
+                return
             total_ms = (time.perf_counter() - start) * 1000
             if first_ms is None:
-                r.failure("empty audio")
+                r.failure("upstream: empty audio")
                 return
             r.success()
 
@@ -118,7 +131,8 @@ class AppUser(HttpUser):
             events.request.fire(request_type="TTS", name=name, response_time=ms,
                                 response_length=length, exception=None, context={})
         report("/stream/tts [first audio byte]", first_ms)
-        report("/stream/tts [overhead]", max(0.0, first_ms - mock_delay))
+        if mock_delay is not None:
+            report("/stream/tts [overhead]", max(0.0, first_ms - int(mock_delay)))
         report("/stream/tts [total]", total_ms, size)
 
     @task
@@ -138,4 +152,5 @@ class AppUser(HttpUser):
         if state_dir:
             os.makedirs(state_dir, exist_ok=True)
             with open(os.path.join(state_dir, f"user-{self.index:03d}.json"), "w") as f:
-                json.dump({"index": self.index, "saved_messages": len(self.messages)}, f)
+                json.dump({"index": self.index, "saved_messages": len(self.messages),
+                       "put_in_flight": self.put_in_flight}, f)
