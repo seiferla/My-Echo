@@ -57,3 +57,9 @@ deploy/terraform/*.tfstate*
 deploy/terraform/*.tfvars
 deploy/backups/
 deploy/monitoring/secrets/metrics_token
+
+# graphify knowledge graph (local)
+graphify-out/
+
+# production DB backups: never commit
+/scripts/prod-migration/work/

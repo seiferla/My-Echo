@@ -1,0 +1,9 @@
+.claude/
+SESSION-HANDOFF*.md
+loadtest/results/
+play-store/
+*.env*
+*.png
+*.pdf
+*.html
+scripts/prod-migration/work/
